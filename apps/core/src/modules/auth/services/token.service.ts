@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role, User } from '@prisma/client';
+import { SystemRole, User } from '@prisma/client';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import { TokenType } from 'libs/utils/enum';
 import { ApiException } from 'libs/utils/exception';
@@ -12,25 +12,27 @@ export class TokenService {
     private readonly jwtService: JwtService,
     private readonly configService: CoreConfigService,
     private readonly prismaService: PrismaService,
-  ) {}
+  ) { }
 
-  private async createAccessToken(data: { role: Role; userId: bigint }) {
+  private async createAccessToken(data: { name: string; email: string; role_id: number }) {
     return await this.jwtService.signAsync(
       {
-        userId: data.userId,
+        name: data.name,
+        email: data.email,
         type: TokenType.ACCESS_TOKEN,
-        role: data.role,
+        systemRole: data.role_id,
       },
       { expiresIn: this.configService.authentication.accessExpireTime },
     );
   }
 
-  private async createRefreshToken(data: { role: Role; userId: bigint }) {
+  private async createRefreshToken(data: { name: string; email: string; role_id: number }) {
     return await this.jwtService.signAsync(
       {
-        userId: data.userId,
-        type: TokenType.REFRESH_TOKEN,
-        role: data.role,
+        name: data.name,
+        email: data.email,
+        type: TokenType.ACCESS_TOKEN,
+        systemRole: data.role_id,
       },
       { expiresIn: this.configService.authentication.refreshExpireTime },
     );
@@ -38,13 +40,15 @@ export class TokenService {
 
   async signToken(user: User, isAccessToken = false) {
     const accessToken = await this.createAccessToken({
-      userId: user.id,
-      role: user.role,
+      name: user.name,
+      email: user.email,
+      role_id: user.system_role_id,
     });
 
     const refreshToken = await this.createRefreshToken({
-      userId: user.id,
-      role: user.role,
+      name: user.name,
+      email: user.email,
+      role_id: user.system_role_id,
     });
 
     if (isAccessToken) {
@@ -68,7 +72,7 @@ export class TokenService {
       }
 
       const user = await this.prismaService.user.findFirst({
-        where: { id: decoded.userId },
+        where: { user_id: decoded.userId },
       });
 
       if (!user) {

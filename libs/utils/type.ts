@@ -8,10 +8,10 @@ export type Constructor<T = any, Arguments extends unknown[] = any[]> = new (
 
 export type KeyOfType<Entity, U> = {
   [P in keyof Required<Entity>]: Required<Entity>[P] extends U
-    ? P
-    : Required<Entity>[P] extends U[]
-      ? P
-      : never;
+  ? P
+  : Required<Entity>[P] extends U[]
+  ? P
+  : never;
 }[keyof Entity];
 
 export type WebAppInitData = {
@@ -27,4 +27,9 @@ export type WeatherData = {
   main: WeatherCode;
   description: string;
   icon: string;
+};
+
+export type Segment = {
+  original: string;
+  translated: string;
 };

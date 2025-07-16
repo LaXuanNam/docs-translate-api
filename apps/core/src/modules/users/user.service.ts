@@ -9,7 +9,7 @@ import TonWeb from 'tonweb';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly prismaService: PrismaService) { }
 
   async getUserInfo() {
     const user = ContextProvider.getAuthUser<User>();
