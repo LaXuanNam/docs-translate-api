@@ -29,4 +29,7 @@ export class CoreUserLoginDto {
   @MaxLength(20)
   @Validate(CustomValidateIsPassword)
   password: string;
+
+  name: string;
+
 }

@@ -14,62 +14,428 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  ADMIN
-  USER
+// enum Role {
+//   ADMIN
+//   USER
+// }
+
+// model User {
+//   id        BigInt   @id @default(autoincrement())
+//   name      String   @db.String(255)
+//   email     String   @db.String(255)
+//   photoUrl  String?  @db.String(255)
+//   password  String   @db.String(255) // Mã hash của mật khẩu
+//   isBan     Boolean  @default(false)
+//   role      Role     @default(USER)
+//   createdAt DateTime @default(now())
+//   updatedAt DateTime @updatedAt
+
+//   @@index([email])
+//   @@map("users")
+// }
+
+// enum ValueType {
+//   NUMBER
+//   STRING
+//   Boolean
+// }
+
+// model Config {
+//   key       String    @id @db.String(255)
+//   valueType ValueType
+//   value     String    @db.Text
+//   createdAt DateTime  @default(now())
+//   updatedAt DateTime  @updatedAt
+
+//   @@map("configs")
+// }
+
+// enum StatusLogAction {
+//   INACTIVE
+//   ACTIVE
+// }
+
+// model LogAction {
+//   id        BigInt          @id @default(autoincrement())
+//   url       String          @db.Text
+//   method    String          @db.String(10)
+//   body      String          @db.Text
+//   ip        String          @db.String(45)
+//   query     String          @db.Text
+//   now       DateTime        @default(now())
+//   data      String          @db.Text
+//   timeCall  Int
+//   status    StatusLogAction
+//   userId    BigInt?
+//   createdAt DateTime        @default(now())
+//   updatedAt DateTime        @updatedAt
+
+//   @@map("log_actions")
+// }
+
+enum Status_user {
+  ACTIVE
+  INACTIVE
+}
+
+enum Status_file {
+  UPLOAD
+  COMPLETED
+  ERROR
+  PENDING
+}
+
+enum Status_project {
+  ACTIVE
+  COMPLETE
+  PAUSE
+}
+
+model SystemRole {
+  system_role_id Int    @id @default(autoincrement())
+  role_name      String
+
+  users                   User[]
+  system_role_permissions SystemRolePermission[]
+}
+
+model ProjectRole {
+  project_role_id Int    @id @default(autoincrement())
+  role_name       String
+
+  project_members          ProjectMember[]
+  project_role_permissions ProjectRolePermission[]
+}
+
+model SystemPermission {
+  system_permission_id Int                    @id @default(autoincrement())
+  permission_name      String
+  SystemRolePermission SystemRolePermission[]
+}
+
+model ProjectPermission {
+  project_permission_id Int    @id @default(autoincrement())
+  permission_name       String
+
+  project_role_permission ProjectRolePermission[]
+}
+
+model SystemRolePermission {
+  system_role_id       Int
+  system_permission_id Int
+
+  system_role       SystemRole       @relation(fields: [system_role_id], references: [system_role_id])
+  system_permission SystemPermission @relation(fields: [system_permission_id], references: [system_permission_id])
+
+  @@id([system_role_id, system_permission_id])
+}
+
+model ProjectRolePermission {
+  project_role_id       Int
+  project_permission_id Int
+
+  project_roles       ProjectRole       @relation(fields: [project_role_id], references: [project_role_id])
+  project_permissions ProjectPermission @relation(fields: [project_permission_id], references: [project_permission_id])
+
+  @@id([project_role_id, project_permission_id])
 }
 
 model User {
-  id        BigInt   @id @default(autoincrement())
-  name      String   @db.VarChar(255)
-  email     String   @db.VarChar(255)
-  photoUrl  String?  @db.VarChar(255)
-  password  String   @db.VarChar(255) // Mã hash của mật khẩu
-  isBan     Boolean  @default(false)
-  role      Role     @default(USER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  user_id        Int         @id @default(autoincrement())
+  name           String
+  email          String      @unique
+  system_role_id Int
+  status         Status_user
+  created_at     DateTime    @default(now())
+  updated_at     DateTime    @updatedAt
+  deleted_at     DateTime?
 
-  @@index([email])
-  @@map("users")
+  created_projects                  Project[]                @relation("CreatedProjects")
+  system_roles                      SystemRole               @relation(fields: [system_role_id], references: [system_role_id])
+  project_members                   ProjectMember[]
+  created_prompts                   Prompt[]                 @relation("CreatedPrompts")
+  created_file_translation_requests FileTranslationRequest[] @relation("CreatedFileTranslationRequests")
+  edited_file_translation_results   FileTranslationResult[]  @relation("EditedByFileTranslationResults")
+  translation_text_requests         TranslationTextRequest[]
+  created_glossaries                UserGlossary[]           @relation("CreatedGlossaries")
+  created_translation_memories      TranslationMemory[]      @relation("CreatedTranslationMemories")
+  created_dossiers                  Dossier[]                @relation("CreatedDossiers")
+  created_ai_models                 AIModel[]                @relation("CreatedAIModels")
 }
 
+// Lưu dự án dịch thuật
+model Project {
+  project_id   Int            @id @default(autoincrement())
+  project_name String
+  description  String
+  status       Status_project
+  created_by   Int
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+  deleted_at   DateTime?
 
-enum ValueType {
-  NUMBER
-  STRING
-  BOOLEAN
+  creator                   User                     @relation("CreatedProjects", fields: [created_by], references: [user_id])
+  project_members           ProjectMember[]
+  file_translation_requests FileTranslationRequest[]
+  translation_text_requests TranslationTextRequest[]
 }
 
-model Config {
-  key       String    @id @db.VarChar(255)
-  valueType ValueType
-  value     String    @db.Text
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+// quản lý user tham gia project với vai trò gì
+model ProjectMember {
+  id              Int       @id @default(autoincrement())
+  project_id      Int
+  user_id         Int
+  project_role_id Int
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+  deleted_at      DateTime?
 
-  @@map("configs")
+  project      Project     @relation(fields: [project_id], references: [project_id])
+  user         User        @relation(fields: [user_id], references: [user_id])
+  project_role ProjectRole @relation(fields: [project_role_id], references: [project_role_id])
+
+  @@unique([project_id, user_id])
 }
 
-enum StatusLogAction {
-  INACTIVE
-  ACTIVE
+// lưu danh sách ngôn ngữ
+model Language {
+  language_id   Int    @id @default(autoincrement())
+  language_code String @unique
+  name          String
+
+  glossaries_src             UserGlossary[]           @relation("GlossarySourceLang")
+  glossaries_tgt             UserGlossary[]           @relation("GlossaryTargetLang")
+  tm_src                     TranslationMemory[]      @relation("TranslationMemorySourceLang")
+  tm_tgt                     TranslationMemory[]      @relation("TranslationMemoryTargetLang")
+  dossiers_src               Dossier[]                @relation("DossierSourceLang")
+  dossiers_tgt               Dossier[]                @relation("DossierTargetLang")
+  FileTranslationRequest_src FileTranslationRequest[] @relation("FileTranslationRequestSourceLang")
+  FileTranslationRequest_tgt FileTranslationRequest[] @relation("FileTranslationRequestTargetLang")
+  TranslationTextRequest_src TranslationTextRequest[] @relation("TranslationTextRequestSourceLang")
+  TranslationTextRequest_tgt TranslationTextRequest[] @relation("TranslationTextRequestTargetLang")
 }
 
-model LogAction {
-  id        BigInt          @id @default(autoincrement())
-  url       String          @db.Text
-  method    String          @db.VarChar(10)
-  body      String          @db.Text
-  ip        String          @db.VarChar(45)
-  query     String          @db.Text
-  now       DateTime        @default(now())
-  data      String          @db.Text
-  timeCall  Int
-  status    StatusLogAction
-  userId    BigInt?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+// Lưu các prompt tuỳ chỉnh
+model Prompt {
+  prompt_id   Int       @id @default(autoincrement())
+  prompt_name String
+  prompt_text String
+  created_by  Int
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
 
-  @@map("log_actions")
+  creator                   User                     @relation("CreatedPrompts", fields: [created_by], references: [user_id])
+  file_translation_requests FileTranslationRequest[]
+  translation_text_requests TranslationTextRequest[]
+}
+
+// Lưu thông tin yêu cầu dịch file
+model FileTranslationRequest {
+  translation_request_id Int         @id @default(autoincrement())
+  file_key               String      @unique
+  project_id             Int?
+  created_by             Int
+  file_name              String
+  file_path              String
+  source_lang_id         Int
+  target_lang_id         Int
+  dossier_id             Int?
+  prompt_id              Int?
+  ai_module_id           Int?
+  word_count             Int
+  status                 Status_file
+  progress               Int
+  created_at             DateTime    @default(now())
+  updated_at             DateTime    @updatedAt
+  deleted_at             DateTime?
+
+  project     Project?                @relation(fields: [project_id], references: [project_id])
+  creator     User                    @relation("CreatedFileTranslationRequests", fields: [created_by], references: [user_id])
+  source_lang Language                @relation("FileTranslationRequestSourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang Language                @relation("FileTranslationRequestTargetLang", fields: [target_lang_id], references: [language_id])
+  prompt      Prompt?                 @relation(fields: [prompt_id], references: [prompt_id])
+  results     FileTranslationResult[]
+  dossier     Dossier?                @relation(fields: [dossier_id], references: [dossier_id])
+  aIModel     AIModel?                @relation(fields: [ai_module_id], references: [id])
+}
+
+// Lưu kết quả dịch từng segment của file
+model FileTranslationResult {
+  translation_result_id  Int       @id @default(autoincrement())
+  translation_request_id Int
+  glossary_id            Int?
+  tm_id                  Int?
+  segment_order          Int
+  source_text            String
+  translated_text        String
+  is_edited              Boolean
+  edited_by              Int?
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+  deleted_at             DateTime?
+
+  request  FileTranslationRequest @relation(fields: [translation_request_id], references: [translation_request_id])
+  glossary UserGlossary?          @relation(fields: [glossary_id], references: [glossary_id])
+  tm       TranslationMemory?     @relation(fields: [tm_id], references: [tm_id])
+  editor   User?                  @relation("EditedByFileTranslationResults", fields: [edited_by], references: [user_id])
+}
+
+// Lưu yêu cầu dịch text
+model TranslationTextRequest {
+  text_request_id Int       @id @default(autoincrement())
+  project_id      Int?
+  user_id         Int
+  source_lang_id  Int
+  target_lang_id  Int
+  dossier_id      Int?
+  prompt_id       Int?
+  ai_model_id     Int?
+  source_text     String
+  translated_text String
+  req_id          String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+  deleted_at      DateTime?
+
+  project     Project? @relation(fields: [project_id], references: [project_id])
+  user        User     @relation(fields: [user_id], references: [user_id])
+  source_lang Language @relation("TranslationTextRequestSourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang Language @relation("TranslationTextRequestTargetLang", fields: [target_lang_id], references: [language_id])
+  prompt      Prompt?  @relation(fields: [prompt_id], references: [prompt_id])
+  dossier     Dossier? @relation(fields: [dossier_id], references: [dossier_id])
+  ai_model    AIModel? @relation(fields: [ai_model_id], references: [id])
+}
+
+// quản lý từ điển người dùng
+model UserGlossary {
+  glossary_id    Int       @id @default(autoincrement())
+  created_by     Int
+  glossary_name  String
+  source_lang_id Int
+  target_lang_id Int
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  creator                  User                    @relation("CreatedGlossaries", fields: [created_by], references: [user_id])
+  source_lang              Language                @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang              Language                @relation("GlossaryTargetLang", fields: [target_lang_id], references: [language_id])
+  file_translation_results FileTranslationResult[]
+  entries                  UserGlossaryEntry[]
+  dossier_glossaries       DossierGlossary[]
+}
+
+// lưu từng cặp thuật ngữ
+model UserGlossaryEntry {
+  entry_id    Int       @id @default(autoincrement())
+  glossary_id Int
+  source_term String
+  target_term String
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  glossary UserGlossary @relation(fields: [glossary_id], references: [glossary_id])
+}
+
+// Quản lý TM (bộ nhớ dịch) của user
+model TranslationMemory {
+  tm_id          Int       @id @default(autoincrement())
+  created_by     Int
+  tm_name        String
+  source_lang_id Int
+  target_lang_id Int
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  creator                  User                     @relation("CreatedTranslationMemories", fields: [created_by], references: [user_id])
+  source_lang              Language                 @relation("TranslationMemorySourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang              Language                 @relation("TranslationMemoryTargetLang", fields: [target_lang_id], references: [language_id])
+  file_translation_results FileTranslationResult[]
+  enties                   TranslationMemoryEntry[]
+  dossier_tms              DossierTM[]
+}
+
+// Lưu từng segment dịch trong TM 
+model TranslationMemoryEntry {
+  entry_id    Int       @id @default(autoincrement())
+  tm_id       Int
+  source_text String
+  target_text String
+  usage_count Int
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  translation_memory TranslationMemory @relation(fields: [tm_id], references: [tm_id])
+}
+
+// Tạo hồ sơ hình 4.1
+model Dossier {
+  dossier_id     Int       @id @default(autoincrement())
+  dossier_name   String
+  source_lang_id Int
+  target_lang_id Int
+  created_by     Int
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  creator                User                     @relation("CreatedDossiers", fields: [created_by], references: [user_id])
+  source_lang            Language                 @relation("DossierSourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang            Language                 @relation("DossierTargetLang", fields: [target_lang_id], references: [language_id])
+  translationTextRequest TranslationTextRequest[]
+  fileTranslationRequest FileTranslationRequest[]
+  dossier_glossaries     DossierGlossary[]
+  dossier_tms            DossierTM[]
+}
+
+// Hồ sơ gắn với những từ điển nào
+model DossierGlossary {
+  id          Int          @id @default(autoincrement())
+  dossier_id  Int
+  glossary_id Int
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @updatedAt
+  deleted_at  DateTime?
+  dossier     Dossier      @relation(fields: [dossier_id], references: [dossier_id])
+  glossary    UserGlossary @relation(fields: [glossary_id], references: [glossary_id])
+
+  @@unique([dossier_id, glossary_id])
+}
+
+// hồ sơ gắn với những TM nào
+model DossierTM {
+  id         Int       @id @default(autoincrement())
+  dossier_id Int
+  tm_id      Int
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  dossier            Dossier           @relation(fields: [dossier_id], references: [dossier_id])
+  translation_memory TranslationMemory @relation(fields: [tm_id], references: [tm_id])
+
+  @@unique([dossier_id, tm_id])
+}
+
+model AIModel {
+  id              Int       @id @default(autoincrement())
+  name_model      String
+  provider        String
+  api_key         String
+  custom_endpoInt String?
+  max_token       Int
+  temperature     Float
+  top_p           Float
+  create_by       Int
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+  deleted_at      DateTime?
+
+  creator                User                     @relation("CreatedAIModels", fields: [create_by], references: [user_id])
+  translationTextRequest TranslationTextRequest[]
+  fileTranslationRequest FileTranslationRequest[]
 }

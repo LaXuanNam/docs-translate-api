@@ -4,6 +4,7 @@
       "license": "MIT",
       "dependencies": {
             "@nestjs/jwt": "^10.2.0",
+            "@nestjs/mapped-types": "*",
             "@nestjs/passport": "^10.0.3",
             "grammy": "^1.30.0",
             "passport-jwt": "^4.0.1"

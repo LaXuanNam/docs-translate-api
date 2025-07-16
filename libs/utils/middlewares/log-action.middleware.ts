@@ -9,7 +9,7 @@ import { ValuesImportant } from '../enum';
 export class LogActionMiddleware implements NestMiddleware {
   private readonly logger = new Logger(LogActionMiddleware.name);
 
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly prismaService: PrismaService) { }
 
   use(req: Request, res: Response, next: NextFunction) {
     const { method, ip, body, query, baseUrl } = req;

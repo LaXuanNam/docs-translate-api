@@ -12,11 +12,16 @@ import { HealthModule } from './modules/health/health.module';
 import { UserModule } from './modules/users/user.module';
 import { LogActionMiddleware } from 'libs/utils/middlewares/log-action.middleware';
 import { InitDataModule } from 'libs/modules/init-data/init-data.module';
+import { FileTranslationModule } from './modules/file-translation/file-translation.module';
+import { ProjectModule } from './modules/project/project.module';
+import { TextTranslationModule } from './modules/text-translation/text-translation.module';
+import { MulterModule } from '@nestjs/platform-express';
 
 const applications = [HealthModule, AuthModule, UserModule];
 
 @Module({
   imports: [
+    MulterModule.register({ dest: './uploads' }),
     InitDataModule,
     LoggerModule,
     ConfigModule.register({
@@ -39,6 +44,9 @@ const applications = [HealthModule, AuthModule, UserModule];
       },
     }),
     ...applications,
+    FileTranslationModule,
+    ProjectModule,
+    TextTranslationModule,
   ],
 })
 export class CoreModule {

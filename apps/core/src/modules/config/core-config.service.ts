@@ -11,6 +11,20 @@ export class CoreConfigService extends ConfigService {
     adminPassword: this.get('ADMIN_PASSWORD'),
   };
 
+  azure = {
+    tenantId: this.getOrThrow('MICROSOFT_AZURE_TENANT_ID'),
+    clientId: this.getOrThrow('MICROSOFT_AZURE_CLIENT_ID'),
+    clientSecret: this.getOrThrow('MICROSOFT_AZURE_CLIENT_SECRET'),
+    redirectUri: this.getOrThrow('MICROSOFT_AZURE_REDIRECT_URI'),
+  }
+
+  aws = {
+    awsRegion: this.getOrThrow('AWS_REGION'),
+    awsBucket: this.getOrThrow('AWS_BUCKET'),
+    awsAccessKeyId: this.getOrThrow('AWS_ACCESS_KEY_ID'),
+    awsSecretAccessKey: this.getOrThrow('AWS_SECRET_ACCESS_KEY'),
+  }
+
   database = {
     url: this.getOrThrow('DATABASE_URL'),
   };

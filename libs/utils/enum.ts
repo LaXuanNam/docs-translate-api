@@ -57,3 +57,15 @@ export enum StatusLog {
 export enum Services {
   API_CORE = 'core',
 }
+
+export enum Status {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+}
+
+export enum Status_file {
+  UPLOAD = 'UPLOAD',
+  COMPLETED = 'COMPLETED',
+  ERROR = 'ERROR',
+  PENDING = 'PENDING',
+}
