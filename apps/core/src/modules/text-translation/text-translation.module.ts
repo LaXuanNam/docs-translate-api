@@ -5,5 +5,6 @@ import { TextTranslationController } from './text-translation.controller';
 @Module({
   controllers: [TextTranslationController],
   providers: [TextTranslationService],
+  exports: [TextTranslationService]
 })
-export class TextTranslationModule {}
+export class TextTranslationModule { }

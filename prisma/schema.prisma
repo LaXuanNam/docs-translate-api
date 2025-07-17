@@ -234,15 +234,17 @@ model Prompt {
 model FileTranslationRequest {
   translation_request_id Int         @id @default(autoincrement())
   file_key               String      @unique
+  req_id                 String      @unique @default(uuid())
   project_id             Int?
   created_by             Int
   file_name              String
   file_path              String
+  size                   Int?
   source_lang_id         Int
   target_lang_id         Int
   dossier_id             Int?
   prompt_id              Int?
-  ai_module_id           Int?
+  ai_model_id            Int?
   word_count             Int
   status                 Status_file
   progress               Int
@@ -257,7 +259,7 @@ model FileTranslationRequest {
   prompt      Prompt?                 @relation(fields: [prompt_id], references: [prompt_id])
   results     FileTranslationResult[]
   dossier     Dossier?                @relation(fields: [dossier_id], references: [dossier_id])
-  aIModel     AIModel?                @relation(fields: [ai_module_id], references: [id])
+  aIModel     AIModel?                @relation(fields: [ai_model_id], references: [id])
 }
 
 // Lưu kết quả dịch từng segment của file

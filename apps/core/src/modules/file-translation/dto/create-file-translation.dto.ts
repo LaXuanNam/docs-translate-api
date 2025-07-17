@@ -24,10 +24,10 @@ export class CreateFileTranslationDto {
     @IsNumber()
     dossier_id?: number;
 
-    @IsNumber()
-    word_count: number;
-
     @IsOptional()
     @IsNumber()
     ai_module_id?: number;
+
+    @IsNumber()
+    size: number;
 }

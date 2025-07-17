@@ -2,7 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } fro
 import { TextTranslationService } from './text-translation.service';
 import { CreateTextTranslationDto } from './dto/create-text-translation.dto';
 import { UpdateTextTranslationDto } from './dto/update-text-translation.dto';
-import { AuthGuard, AuthUser } from 'libs/utils';
+import { Auth, AuthGuard, AuthUser } from 'libs/utils';
 import { Request } from 'express';
 import { UserDto } from '../users/dto/user.dto';
 import { CoreControllers } from 'libs/utils/decorators/controller-customer.decorator';
@@ -15,7 +15,7 @@ import { CoreControllers } from 'libs/utils/decorators/controller-customer.decor
 export class TextTranslationController {
   constructor(private readonly textTranslationService: TextTranslationService) { }
 
-  @UseGuards(AuthGuard())
+  @Auth()
   @Post('translation')
   translationText(@Body() body: {
     req_id: string,
@@ -25,26 +25,26 @@ export class TextTranslationController {
     dossier_id: number,
     ai_module_id: number,
     prompt_text: string
-  }, @AuthUser() user: UserDto) {
-    return this.textTranslationService.translationText(body, user.user_id);
+  }) {
+    return this.textTranslationService.translationText(body);
   }
 
-  @UseGuards(AuthGuard())
+  @Auth()
   @Get()
-  getListAll(@AuthUser() user: UserDto) {
-    return this.textTranslationService.getListAll(user.user_id);
+  getListAll() {
+    return this.textTranslationService.getListAll();
   }
 
-  @UseGuards(AuthGuard())
+  @Auth()
   @Get('history')
-  getListHistory(@AuthUser() user: UserDto) {
-    return this.textTranslationService.getListHistory(user.user_id);
+  getListHistory() {
+    return this.textTranslationService.getListHistory();
   }
 
-  @UseGuards(AuthGuard())
+  @Auth()
   @Delete('history')
-  deleteAllHistory(@AuthUser() user: UserDto) {
-    return this.textTranslationService.deleteAllHistory(user.user_id);
+  deleteAllHistory() {
+    return this.textTranslationService.deleteAllHistory();
   }
 
   @UseGuards(AuthGuard())

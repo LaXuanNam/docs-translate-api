@@ -6,6 +6,7 @@ import axios from 'axios';
 import { ApiException } from 'libs/utils/exception';
 import { ErrorCode } from 'libs/utils/enum';
 import { UserDto } from '../users/dto/user.dto';
+import { ContextProvider } from 'libs/utils/providers/context.provider';
 
 @Injectable()
 export class TextTranslationService {
@@ -21,7 +22,9 @@ export class TextTranslationService {
     dossier_id: number,
     ai_module_id: number,
     prompt_text: string
-  }, user_id: number) {
+  }) {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
     const dossier = await this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } });
     const aiModel = await this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } });
     const source_lang = await this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } });
@@ -82,7 +85,9 @@ export class TextTranslationService {
     };
   }
 
-  async getListAll(user_id: number) {
+  async getListAll() {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
     const language = await this.prisma.language.findMany();
     const dossier = await this.prisma.dossier.findMany({ where: { created_by: user_id } });
     const aiModel = await this.prisma.aIModel.findMany();
@@ -110,7 +115,9 @@ export class TextTranslationService {
     };
   }
 
-  async getListHistory(user_id: number) {
+  async getListHistory() {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
     const translationTextHistory = await this.prisma.translationTextRequest.findMany({
       where: {
         user_id: user_id,
@@ -134,7 +141,9 @@ export class TextTranslationService {
     });
   }
 
-  async deleteAllHistory(user_id: number) {
+  async deleteAllHistory() {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
     return await this.prisma.translationTextRequest.updateMany({
       where: {
         user_id: user_id,

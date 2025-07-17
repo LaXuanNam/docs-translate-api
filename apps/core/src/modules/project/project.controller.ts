@@ -1,7 +1,7 @@
-import { Get, Param, UseGuards } from '@nestjs/common';
+import { Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ProjectService } from './project.service';
 import { CoreControllers } from 'libs/utils/decorators/controller-customer.decorator';
-import { AuthGuard, AuthUser } from 'libs/utils';
+import { Auth, AuthUser } from 'libs/utils';
 import { UserDto } from '../users/dto/user.dto';
 
 @CoreControllers({
@@ -12,15 +12,15 @@ import { UserDto } from '../users/dto/user.dto';
 export class ProjectController {
   constructor(private readonly projectService: ProjectService) { }
 
-  @UseGuards(AuthGuard())
   @Get()
-  findAll(@AuthUser() user: UserDto) {
-    return this.projectService.findAll(user.user_id);
+  @Auth()
+  findAll() {
+    return this.projectService.findAll();
   }
 
-  @UseGuards(AuthGuard())
-  @Get(':id')
-  detailProject(@Param('id') project_id: string, @AuthUser() user: UserDto) {
-    return this.projectService.detailProject(+project_id, user.user_id);
+  @Auth()
+  @Post(':id')
+  translationTextInProject(@Param('id') project_id: string) {
+    return this.projectService.translationTextInProject(+project_id);
   }
 }

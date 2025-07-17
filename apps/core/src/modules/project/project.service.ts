@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { CreateProjectDto } from './dto/create-project.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
+import { ContextProvider } from 'libs/utils/providers/context.provider';
+import { TextTranslationService } from '../text-translation/text-translation.service';
 import { UserDto } from '../users/dto/user.dto';
 
 @Injectable()
 export class ProjectService {
   constructor(
-    private readonly prismaService: PrismaService
+    private readonly prismaService: PrismaService,
+    private readonly textTranslationService: TextTranslationService
   ) { }
 
-  async findAll(user_id: number) {
+  async findAll() {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
     const projects = await this.prismaService.project.findMany({
       where: {
         deleted_at: null,
@@ -31,19 +34,19 @@ export class ProjectService {
           where: {
             deleted_at: null
           },
-          select: {
-            translation_request_id: true,
-            results: {
-              select: { translation_result_id: true }
-            }
-          }
         },
+        translation_text_requests: {
+          where: {
+            deleted_at: null
+          }
+        }
       }
     })
 
     return projects.map(project => {
       const filesCount = project.file_translation_requests.length;
-      const translatedFilesCount = project.file_translation_requests.reduce((sum, f) => sum + f.results.length, 0);
+      const translatedFilesCount = project.file_translation_requests.length;
+      const translatedTextCuont = project.translation_text_requests.length;
       const membersCount = project.project_members.length;
       const userMember = project.project_members.find(m => m.user_id === user_id);
       const role = userMember ? userMember.project_role.role_name : 'Người xem';
@@ -57,15 +60,16 @@ export class ProjectService {
         role: role,
         files_count: filesCount,
         members_count: membersCount,
-        translations_count: translatedFilesCount,
+        translated_files_count: translatedFilesCount,
+        translated_text_cuont: translatedTextCuont,
         owner_name: ownerName,
         updated_at: project.updated_at
       }
     });
   }
 
-  detailProject(project_id: number, user_id: number) {
-    console.log(user_id);
-    return user_id;
+  translationTextInProject(project_id: number) {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    return user;
   }
 }

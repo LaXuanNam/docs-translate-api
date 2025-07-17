@@ -60,4 +60,26 @@ export class AuthController {
 
     return this.authService.generateNewToken(user, true);
   }
+
+  @Get('microsoft')
+  async microsoftLogin(@Res() res: Response) {
+    const params = new URLSearchParams({
+      client_id: process.env.MICROSOFT_AZURE_CLIENT_ID!,
+      response_type: 'code',
+      redirect_uri: process.env.MICROSOFT_AZURE_REDIRECT_URI!,
+      response_mode: 'query',
+      scope: 'openid profile email',
+    });
+
+    // ⚠️ Quan trọng: thay common = tenantId để giới hạn người dùng nội bộ
+    const redirectUrl = `https://login.microsoftonline.com/${process.env.MICROSOFT_AZURE_TENANT_ID}/oauth2/v2.0/authorize?${params.toString()}`;
+
+    return res.redirect(redirectUrl);
+  }
+
+  @Get('microsoft/redirect')
+  async microsoftRedirect(@Query('code') code: string, @Res() res: Response) {
+    return res.send(`Your code is: ${code}`);
+    // return
+  }
 }
