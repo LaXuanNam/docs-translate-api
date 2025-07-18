@@ -16,8 +16,9 @@ import { FileTranslationModule } from './modules/file-translation/file-translati
 import { ProjectModule } from './modules/project/project.module';
 import { TextTranslationModule } from './modules/text-translation/text-translation.module';
 import { MulterModule } from '@nestjs/platform-express';
+import { UserGlossaryModule } from './modules/user-glossary/user-glossary.module';
 
-const applications = [HealthModule, AuthModule, UserModule];
+const applications = [HealthModule, AuthModule, UserModule, UserGlossaryModule];
 
 @Module({
   imports: [

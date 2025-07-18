@@ -91,6 +91,35 @@ enum Status_project {
   PAUSE
 }
 
+enum Glossary_Category {
+  ENGINEERING
+  LEGAL
+  HEALTHCARE
+  BUSINESS
+  MARKETING
+  FINANCE
+}
+
+enum LanguageName {
+  VIETNAMESE
+  ENGLISH
+  JAPANESE
+  KOREAN
+  CHINESE
+  FRENCH
+  GERMAN
+}
+
+enum LanguageCode {
+  vi
+  en
+  ja
+  ko
+  zh
+  fr
+  de
+}
+
 model SystemRole {
   system_role_id Int    @id @default(autoincrement())
   role_name      String
@@ -200,8 +229,8 @@ model ProjectMember {
 // lưu danh sách ngôn ngữ
 model Language {
   language_id   Int    @id @default(autoincrement())
-  language_code String @unique
-  name          String
+  language_code LanguageCode @unique
+  name          LanguageName @unique
 
   glossaries_src             UserGlossary[]           @relation("GlossarySourceLang")
   glossaries_tgt             UserGlossary[]           @relation("GlossaryTargetLang")
@@ -313,9 +342,12 @@ model TranslationTextRequest {
 model UserGlossary {
   glossary_id    Int       @id @default(autoincrement())
   created_by     Int
-  glossary_name  String
+  original_term  String
+  translated_term String
   source_lang_id Int
   target_lang_id Int
+  category       Glossary_Category
+  description    String?
   created_at     DateTime  @default(now())
   updated_at     DateTime  @updatedAt
   deleted_at     DateTime?
@@ -324,21 +356,7 @@ model UserGlossary {
   source_lang              Language                @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
   target_lang              Language                @relation("GlossaryTargetLang", fields: [target_lang_id], references: [language_id])
   file_translation_results FileTranslationResult[]
-  entries                  UserGlossaryEntry[]
   dossier_glossaries       DossierGlossary[]
-}
-
-// lưu từng cặp thuật ngữ
-model UserGlossaryEntry {
-  entry_id    Int       @id @default(autoincrement())
-  glossary_id Int
-  source_term String
-  target_term String
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
-
-  glossary UserGlossary @relation(fields: [glossary_id], references: [glossary_id])
 }
 
 // Quản lý TM (bộ nhớ dịch) của user

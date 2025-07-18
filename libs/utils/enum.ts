@@ -69,3 +69,43 @@ export enum Status_file {
   ERROR = 'ERROR',
   PENDING = 'PENDING',
 }
+
+export enum Glossary_Category {
+  ENGINEERING = "ENGINEERING",
+  LEGAL = "LEGAL",
+  HEALTHCARE = "HEALTHCARE",
+  BUSINESS = "BUSINESS",
+  MARKETING = "MARKETING",
+  FINANCE = "FINANCE",
+}
+
+export enum LanguageName {
+  VIETNAMESE = "VIETNAMESE",
+  ENGLISH = "ENGLISH",
+  JAPANESE = "JAPANESE",
+  KOREAN = "KOREAN",
+  CHINESE = "CHINESE",
+  FRENCH = "FRENCH",
+  GERMAN = "GERMAN",
+}
+
+export enum LanguageCode {
+  vi = "vi",
+  en = "en",
+  ja = "ja",
+  ko = "ko",
+  zh = "zh",
+  fr = "fr",
+  de = "de",
+}
+
+export enum ItemMessage {
+  EXIST = 'This item already exists',
+  NOT_FOUND = 'Item not found or has been deleted',
+  NOT_DELETED = 'Item not found or not deleted',
+  FAIL_CREATE = 'Failed to create item',
+  FAIL_UPDATE = 'Failed to update item',
+  FAIL_DELETE = 'Failed to delete item',
+  FAIL_RESTORE = 'Failed to restore item',
+  FORBIDDEN = 'Unauthorized Access to this resource',
+}
