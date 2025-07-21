@@ -63,6 +63,15 @@ export class AuthService {
       );
     }
 
+    await this.prismaService.user.update({
+      where: {
+        user_id: user.user_id
+      },
+      data: {
+        last_login: new Date()
+      }
+    });
+
     return this.tokenService.signToken(user);
   }
 

@@ -4,7 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ApiException } from 'libs/utils/exception';
 import { SystemRole } from '@prisma/client';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
-import { TokenType } from 'libs/utils/enum';
+import { Status, TokenType } from 'libs/utils/enum';
 import { CoreConfigService } from '../../config/core-config.service';
 
 @Injectable()
@@ -25,13 +25,25 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     const user = await this.prismaService.user.findFirst({
-      where: { user_id: args.userId, deleted_at: null },
+      where: { user_id: args.userId, status: Status.ACTIVE },
+      include: {
+        system_roles: {
+          include: {
+            system_role_permissions: {
+              include: { system_permission: true },
+            },
+          },
+        },
+      },
     });
 
     if (!user) {
       throw new ApiException('Unauthorize', HttpStatus.UNAUTHORIZED);
     }
 
-    return user;
+    const permissions = user.system_roles.system_role_permissions.map(
+      (rp) => rp.system_permission.permission_type,
+    );
+    return { ...user, role: user.system_roles.role_name, permissions };
   }
 }

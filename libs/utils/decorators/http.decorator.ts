@@ -14,20 +14,20 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-import { Roles } from './role.decorator';
 import { AuthUserInterceptor } from '../interceptors';
-import { RoleType } from '../enum';
-import { AuthGuard, RolesGuard } from '../guards';
+import { PermissionTypeOfSystem } from '../enum';
+import { AuthGuard, PermissionsGuard } from '../guards';
+import { Permissions } from './permission.decorator';
 
 export function Auth(
-  roles: RoleType[] = [],
+  permissions: PermissionTypeOfSystem[] = [],
   options?: Partial<{ public: boolean }>,
 ): MethodDecorator {
   const isPublicRoute = options?.public;
 
   return applyDecorators(
-    Roles(roles),
-    UseGuards(AuthGuard({ public: isPublicRoute }), RolesGuard),
+    Permissions(permissions),
+    UseGuards(AuthGuard({ public: isPublicRoute }), PermissionsGuard),
     ApiBearerAuth(),
     UseInterceptors(AuthUserInterceptor),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),

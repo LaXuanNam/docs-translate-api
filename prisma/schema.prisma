@@ -120,6 +120,41 @@ enum LanguageCode {
   de
 }
 
+enum AIModelProvider {
+  OpenAI
+  Anthropic
+  Google
+  Groq
+  xAI
+}
+
+enum PermissionTypeOfSystem {
+  TRANSLATE_DOCS
+  TRANSLATE_FILE
+  CREATE_PROJECT
+  READ_PROJECT
+  UPDATE_PROJECT
+  DELETE_PROJECT
+  CREATE_GLOSSARY
+  READ_GLOSSARY
+  UPDATE_GLOSSARY
+  DELETE_GLOSSARY
+  CREATE_TRANSLATION_MEMORY
+  READ_TRANSLATION_MEMORY
+  UPDATE_TRANSLATION_MEMORY
+  DELETE_TRANSLATION_MEMORY
+  CREATE_PROFILES
+  READ_PROFILES
+  UPDATE_PROFILES
+  DELETE_PROFILES
+  CREATE_AI_MODELS
+  READ_AI_MODELS
+  UPDATE_AI_MODELS
+  DELETE_AI_MODELS
+  MANAGE_USERS
+  MANAGE_SETTINGS
+}
+
 model SystemRole {
   system_role_id Int    @id @default(autoincrement())
   role_name      String
@@ -138,7 +173,7 @@ model ProjectRole {
 
 model SystemPermission {
   system_permission_id Int                    @id @default(autoincrement())
-  permission_name      String
+  permission_type      PermissionTypeOfSystem
   SystemRolePermission SystemRolePermission[]
 }
 
@@ -175,6 +210,7 @@ model User {
   email          String      @unique
   system_role_id Int
   status         Status_user
+  last_login     DateTime?
   created_at     DateTime    @default(now())
   updated_at     DateTime    @updatedAt
   deleted_at     DateTime?
@@ -242,6 +278,7 @@ model Language {
   FileTranslationRequest_tgt FileTranslationRequest[] @relation("FileTranslationRequestTargetLang")
   TranslationTextRequest_src TranslationTextRequest[] @relation("TranslationTextRequestSourceLang")
   TranslationTextRequest_tgt TranslationTextRequest[] @relation("TranslationTextRequestTargetLang")
+  Setting                    Setting[]
 }
 
 // Lưu các prompt tuỳ chỉnh
@@ -442,20 +479,35 @@ model DossierTM {
 }
 
 model AIModel {
-  id              Int       @id @default(autoincrement())
+  id              Int             @id @default(autoincrement())
   name_model      String
-  provider        String
+  provider        AIModelProvider
   api_key         String
-  custom_endpoInt String?
+  custom_endPoint String?
   max_token       Int
   temperature     Float
   top_p           Float
   create_by       Int
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
-  deleted_at      DateTime?
+  last_connect    DateTime?
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
 
   creator                User                     @relation("CreatedAIModels", fields: [create_by], references: [user_id])
   translationTextRequest TranslationTextRequest[]
   fileTranslationRequest FileTranslationRequest[]
+}
+
+model Setting {
+  id                  Int      @id @default(autoincrement())
+  auto_save           Boolean
+  notifications       Boolean
+  default_language_id Int
+  maximum_file_size   Int
+  session_time_out    Int
+  audit_log           Boolean
+  two_FA              Boolean
+
+  language            Language @relation(fields: [default_language_id], references: [language_id])
 }

@@ -17,8 +17,17 @@ import { ProjectModule } from './modules/project/project.module';
 import { TextTranslationModule } from './modules/text-translation/text-translation.module';
 import { MulterModule } from '@nestjs/platform-express';
 import { UserGlossaryModule } from './modules/user-glossary/user-glossary.module';
+import { SettingModule } from './modules/settings/setting.module';
+import { AIModelModule } from './modules/AI-model/AI-model.module';
 
-const applications = [HealthModule, AuthModule, UserModule, UserGlossaryModule];
+const applications = [
+  HealthModule,
+  AuthModule,
+  UserModule,
+  UserGlossaryModule,
+  SettingModule,
+  AIModelModule,
+];
 
 @Module({
   imports: [
