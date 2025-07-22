@@ -19,6 +19,8 @@ import { MulterModule } from '@nestjs/platform-express';
 import { UserGlossaryModule } from './modules/user-glossary/user-glossary.module';
 import { SettingModule } from './modules/settings/setting.module';
 import { AIModelModule } from './modules/AI-model/AI-model.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { CleanUpService } from './modules/project/services/clean-up.service';
 
 const applications = [
   HealthModule,
@@ -57,7 +59,9 @@ const applications = [
     FileTranslationModule,
     ProjectModule,
     TextTranslationModule,
+    ScheduleModule.forRoot(),
   ],
+  providers: [CleanUpService],
 })
 export class CoreModule {
   configure(consumer: MiddlewareConsumer) {

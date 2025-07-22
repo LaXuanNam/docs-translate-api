@@ -4,9 +4,10 @@ import { UpdateTextTranslationDto } from './dto/update-text-translation.dto';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import axios from 'axios';
 import { ApiException } from 'libs/utils/exception';
-import { ErrorCode } from 'libs/utils/enum';
+import { ErrorCode, Status_text } from 'libs/utils/enum';
 import { UserDto } from '../users/dto/user.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
+import { TextTranslationDto } from './dto/text-translation.dto';
 
 @Injectable()
 export class TextTranslationService {
@@ -14,15 +15,7 @@ export class TextTranslationService {
     private readonly prisma: PrismaService
   ) { }
 
-  async translationText(body: {
-    req_id: string,
-    text: string,
-    source_lang_id: number,
-    target_lang_id: number,
-    dossier_id: number,
-    ai_module_id: number,
-    prompt_text: string
-  }) {
+  async translationText(body: TextTranslationDto) {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
     const dossier = await this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } });
@@ -72,8 +65,21 @@ export class TextTranslationService {
         ai_model_id: aiModel.id,
         prompt_id: prompt.prompt_id,
         dossier_id: body.dossier_id,
+        status: body.status != null ? body.status : Status_text.COMPLETED,
+        expiresAt: body.status != null ? new Date(Date.now() + 60 * 60 * 1000) : null,
       }
     });
+
+    await this.prisma.fileTranslationRequest.updateMany({
+      where: {
+        created_by: user_id,
+        deleted_at: null,
+        expiresAt: { lt: new Date() }
+      },
+      data: {
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      }
+    })
 
     return {
       result: {
@@ -121,6 +127,7 @@ export class TextTranslationService {
     const translationTextHistory = await this.prisma.translationTextRequest.findMany({
       where: {
         user_id: user_id,
+        status: Status_text.COMPLETED,
         deleted_at: null,
       },
       include: {

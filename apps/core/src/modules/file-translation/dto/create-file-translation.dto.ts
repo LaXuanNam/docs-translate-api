@@ -1,4 +1,5 @@
-import { IsString, IsNumber, IsOptional } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsDate, IsEnum } from 'class-validator';
+import { Status_file } from 'libs/utils/enum';
 
 export class CreateFileTranslationDto {
     @IsString()
@@ -7,7 +8,6 @@ export class CreateFileTranslationDto {
     @IsString()
     file_name: string;
 
-    @IsNumber()
     project_id: number;
 
     @IsNumber()
@@ -30,4 +30,7 @@ export class CreateFileTranslationDto {
 
     @IsNumber()
     size: number;
+
+    @IsEnum(Status_file)
+    status?: Status_file;
 }

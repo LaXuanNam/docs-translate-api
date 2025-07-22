@@ -39,16 +39,16 @@ export class AuthService {
 
     const hashedPassword = generateHash(body.password);
 
-    const newUser = await this.prismaService.user.create({
-      data: {
-        name: body.name,
-        email: body.email,
-        password: hashedPassword,
-        role: optional?.isAdmin ? Role.ADMIN : Role.USER,
-      },
-    });
+    // const newUser = await this.prismaService.user.create({
+    //   data: {
+    //     name: body.name,
+    //     email: body.email,
+    //     password: hashedPassword,
+    //     role: optional?.isAdmin ? Role.ADMIN : Role.USER,
+    //   },
+    // });
 
-    return this.tokenService.signToken(newUser);
+    // return this.tokenService.signToken(newUser);
   }
 
   async login(body: CoreUserLoginDto) {

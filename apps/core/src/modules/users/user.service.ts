@@ -26,14 +26,14 @@ export class UserService {
   async updateUserProfile(dto: UpdateUserProfileDto) {
     const user = ContextProvider.getAuthUser<User>();
 
-    await this.prismaService.user.update({
-      where: {
-        id: user.id,
-      },
-      data: {
-        ...pick(dto, ['cityId']),
-      },
-    });
+    // await this.prismaService.user.update({
+    //   where: {
+    //     id: user.id,
+    //   },
+    //   data: {
+    //     ...pick(dto, ['cityId']),
+    //   },
+    // });
   }
 
   async getAllUser() {

@@ -4,6 +4,7 @@ import {
   ParseIntPipe,
   ParseUUIDPipe,
   type PipeTransform,
+  SetMetadata,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -15,9 +16,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthUserInterceptor } from '../interceptors';
-import { PermissionTypeOfSystem } from '../enum';
+import { ProjectRolePermissionType, PermissionTypeOfSystem } from '../enum';
 import { AuthGuard, PermissionsGuard } from '../guards';
 import { Permissions } from './permission.decorator';
+import { ProjectPermissions } from './project-permission.decorator';
 
 export function Auth(
   permissions: PermissionTypeOfSystem[] = [],
@@ -30,6 +32,21 @@ export function Auth(
     UseGuards(AuthGuard({ public: isPublicRoute }), PermissionsGuard),
     ApiBearerAuth(),
     UseInterceptors(AuthUserInterceptor),
+    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
+  );
+}
+
+export function AuthProject(
+  projectPermissions: ProjectRolePermissionType[] = [],
+  options?: { public?: boolean },
+): MethodDecorator {
+  const isPublic = options?.public ?? false;
+
+  return applyDecorators(
+    SetMetadata('isPublic', isPublic),
+    ProjectPermissions(projectPermissions),
+    UseGuards(RolesGuard),
+    ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
   );
 }

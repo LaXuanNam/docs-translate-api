@@ -93,10 +93,11 @@ export class FileTranslationService {
         dossier_id: body.dossier_id,
         ai_model_id: body.ai_module_id,
         word_count: 0,
-        status: Status_file.UPLOAD,
+        status: body.status == null ? Status_file.UPLOAD : Status_file.DRAPT,
         progress: 0,
         size: body.size,
         req_id: '',
+        expiresAt: body.status != null ? new Date(Date.now() + 60 * 60 * 1000) : null,
       },
     });
 
@@ -163,12 +164,22 @@ export class FileTranslationService {
       task = await this.prisma.fileTranslationRequest.update({
         where: { translation_request_id: task.translation_request_id },
         data: {
-          status: Status_file.COMPLETED,
+          status: body.status == null ? Status_file.COMPLETED : Status_file.DRAPT,
           progress: 100, req_id: aiResult.result.req_id,
           file_path: exportResult.s3_url,
           word_count: text.length
         },
       });
+      await this.prisma.translationTextRequest.updateMany({
+        where: {
+          user_id: user_id,
+          deleted_at: null,
+          expiresAt: { gt: new Date() }
+        },
+        data: {
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+        }
+      })
     } else {
       task = await this.prisma.fileTranslationRequest.update({
         where: { translation_request_id: task.translation_request_id },

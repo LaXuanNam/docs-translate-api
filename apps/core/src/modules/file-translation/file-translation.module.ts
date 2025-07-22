@@ -5,5 +5,6 @@ import { FileTranslationController } from './file-translation.controller';
 @Module({
   controllers: [FileTranslationController],
   providers: [FileTranslationService],
+  exports: [FileTranslationService],
 })
 export class FileTranslationModule { }

@@ -83,12 +83,39 @@ enum Status_file {
   COMPLETED
   ERROR
   PENDING
+  DRAPT
 }
 
 enum Status_project {
   ACTIVE
   COMPLETE
   PAUSE
+}
+
+enum Status_text {
+  COMPLETED
+  DRAPT
+}
+
+enum ProjectRoleType {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum ProjectRolePermissionType {
+  CREATE_PROJECT
+  DELETE_PROJECT
+  UPDATE_PROJECT
+  READ_PROJECT
+  CREATE_MEMBER
+  DELETE_MEMBER
+  UPDATE_MEMBER
+  READ_MEMBER
+  TRANSLATIONS_TEXT
+  TRAMSLATIONS_FILE
+  READ_TEXT
+  READ_FILE
 }
 
 enum Glossary_Category {
@@ -164,8 +191,8 @@ model SystemRole {
 }
 
 model ProjectRole {
-  project_role_id Int    @id @default(autoincrement())
-  role_name       String
+  project_role_id Int             @id @default(autoincrement())
+  role_type       ProjectRoleType @default(VIEWER)
 
   project_members          ProjectMember[]
   project_role_permissions ProjectRolePermission[]
@@ -178,8 +205,8 @@ model SystemPermission {
 }
 
 model ProjectPermission {
-  project_permission_id Int    @id @default(autoincrement())
-  permission_name       String
+  project_permission_id Int                       @id @default(autoincrement())
+  permission_type       ProjectRolePermissionType @default(READ_PROJECT)
 
   project_role_permission ProjectRolePermission[]
 }
@@ -264,7 +291,7 @@ model ProjectMember {
 
 // lưu danh sách ngôn ngữ
 model Language {
-  language_id   Int    @id @default(autoincrement())
+  language_id   Int          @id @default(autoincrement())
   language_code LanguageCode @unique
   name          LanguageName @unique
 
@@ -312,11 +339,12 @@ model FileTranslationRequest {
   prompt_id              Int?
   ai_model_id            Int?
   word_count             Int
-  status                 Status_file
+  status                 Status_file @default(DRAPT)
   progress               Int
   created_at             DateTime    @default(now())
   updated_at             DateTime    @updatedAt
   deleted_at             DateTime?
+  expiresAt              DateTime?
 
   project     Project?                @relation(fields: [project_id], references: [project_id])
   creator     User                    @relation("CreatedFileTranslationRequests", fields: [created_by], references: [user_id])
@@ -351,7 +379,7 @@ model FileTranslationResult {
 
 // Lưu yêu cầu dịch text
 model TranslationTextRequest {
-  text_request_id Int       @id @default(autoincrement())
+  text_request_id Int         @id @default(autoincrement())
   project_id      Int?
   user_id         Int
   source_lang_id  Int
@@ -361,10 +389,12 @@ model TranslationTextRequest {
   ai_model_id     Int?
   source_text     String
   translated_text String
-  req_id          String?
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
+  status          Status_text @default(DRAPT)
+  req_id          String?     @unique
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
   deleted_at      DateTime?
+  expiresAt       DateTime?
 
   project     Project? @relation(fields: [project_id], references: [project_id])
   user        User     @relation(fields: [user_id], references: [user_id])
@@ -377,17 +407,17 @@ model TranslationTextRequest {
 
 // quản lý từ điển người dùng
 model UserGlossary {
-  glossary_id    Int       @id @default(autoincrement())
-  created_by     Int
-  original_term  String
+  glossary_id     Int               @id @default(autoincrement())
+  created_by      Int
+  original_term   String
   translated_term String
-  source_lang_id Int
-  target_lang_id Int
-  category       Glossary_Category
-  description    String?
-  created_at     DateTime  @default(now())
-  updated_at     DateTime  @updatedAt
-  deleted_at     DateTime?
+  source_lang_id  Int
+  target_lang_id  Int
+  category        Glossary_Category
+  description     String?
+  created_at      DateTime          @default(now())
+  updated_at      DateTime          @updatedAt
+  deleted_at      DateTime?
 
   creator                  User                    @relation("CreatedGlossaries", fields: [created_by], references: [user_id])
   source_lang              Language                @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
@@ -483,7 +513,7 @@ model AIModel {
   name_model      String
   provider        AIModelProvider
   api_key         String
-  custom_endPoint String?
+  custom_endpoint String?
   max_token       Int
   temperature     Float
   top_p           Float
@@ -500,7 +530,7 @@ model AIModel {
 }
 
 model Setting {
-  id                  Int      @id @default(autoincrement())
+  id                  Int     @id @default(autoincrement())
   auto_save           Boolean
   notifications       Boolean
   default_language_id Int
@@ -509,5 +539,5 @@ model Setting {
   audit_log           Boolean
   two_FA              Boolean
 
-  language            Language @relation(fields: [default_language_id], references: [language_id])
+  language Language @relation(fields: [default_language_id], references: [language_id])
 }

@@ -32,6 +32,26 @@ export enum PermissionTypeOfSystem {
   MANAGE_SETTINGS = 'MANAGE_SETTINGS',
 }
 
+export enum ProjectRoleType {
+  OWNER = 'OWNER',
+  EDITOR = 'EDITOR',
+  VIEWER = 'VIEWER',
+}
+
+export enum ProjectRolePermissionType {
+  CREATE_PROJECT = 'CREATE_PROJECT',
+  DELETE_PROJECT = 'DELETE_PROJECT',
+  UPDATE_PROJECT = 'UPDATE_PROJECT',
+  CREATE_MEMBER = 'CREATE_MEMBER',
+  DELETE_MEMBER = 'DELETE_MEMBER',
+  UPDATE_MEMBER = 'UPDATE_MEMBER',
+  TRANSLATIONS_TEXT = 'TRANSLATIONS_TEXT',
+  TRAMSLATIONS_FILE = 'TRAMSLATIONS_FILE',
+  VIEWER_TEXT = 'VIEWER_TEXT',
+  VIEWER_FILE = 'VIEWER_FILE',
+  VIEWER_MEMBER = 'VIEWER_MEMBER',
+}
+
 export enum TokenType {
   ACCESS_TOKEN = 'ACCESS_TOKEN',
   REFRESH_TOKEN = 'REFRESH_TOKEN',
@@ -95,6 +115,18 @@ export enum Status_file {
   COMPLETED = 'COMPLETED',
   ERROR = 'ERROR',
   PENDING = 'PENDING',
+  DRAPT = 'DRAPT',
+}
+
+export enum Status_project {
+  ACTIVE = 'ACTIVE',
+  COMPLETE = 'COMPLETE',
+  PAUSE = 'PAUSE',
+}
+
+export enum Status_text {
+  COMPLETED = 'COMPLETED',
+  DRAPT = 'DRAPT',
 }
 
 export enum Glossary_Category {
