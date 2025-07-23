@@ -1,0 +1,104 @@
+import { CoreControllers } from "libs/utils/decorators/controller-customer.decorator";
+import { TranslationMemoryService } from "./translation-memory.service";
+import { Body, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from "@nestjs/common";
+import { Auth } from "libs/utils";
+import { CreateTranslationMemoryDto } from "./dto/create-TM.dto";
+import { CreateTranslationMemoryEntryDto } from "./dto/create-TM-entry.dto";
+import { UpdateTranslationMemoryDto } from "./dto/update-TM.dto";
+import { UpdateTranslationMemoryEntryDto } from "./dto/update-TM-entry.dto";
+import { getAllTranslationMemoryDto } from "./dto/getAll-TM.dto";
+import { PermissionTypeOfSystem } from "libs/utils/enum";
+
+@CoreControllers({
+    path: 'translation-memory',
+    version: '1',
+    tag: 'Translation Memory'
+})
+export class TranslationMemoryController {
+    constructor(private readonly translationMemoryService: TranslationMemoryService) {}
+
+    @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
+    @Get()
+    @HttpCode(HttpStatus.OK)
+    async getAllTM(
+        @Query() query: getAllTranslationMemoryDto
+    ) {
+        return await this.translationMemoryService.getAll(query);
+    }
+
+    @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
+    @Get(':translationMemoryId')
+    @HttpCode(HttpStatus.OK)
+    async getOneTM(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+        @Query() query: getAllTranslationMemoryDto
+    ) {
+        return await this.translationMemoryService.getOne(translationMemoryId, query);
+    }
+
+    @Auth([PermissionTypeOfSystem.CREATE_TRANSLATION_MEMORY])
+    @Post()
+    @HttpCode(HttpStatus.OK)
+    async createTM(
+        @Body() dto: CreateTranslationMemoryDto
+    ) {
+        return await this.translationMemoryService.createTM(dto);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Patch(":translationMemoryId")
+    @HttpCode(HttpStatus.OK)
+    async updateTM(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+        @Body() dto: UpdateTranslationMemoryDto
+    ) {
+        return await this.translationMemoryService.updateTM(translationMemoryId, dto);
+    }
+
+    @Auth([PermissionTypeOfSystem.DELETE_TRANSLATION_MEMORY])
+    @Delete(":translationMemoryId")
+    @HttpCode(HttpStatus.OK)
+    async deleteTM(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+    ) {
+        return await this.translationMemoryService.deleteTM(translationMemoryId);
+    }
+
+    @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
+    @Get("translations/:translationId")
+    @HttpCode(HttpStatus.OK)
+    async getOne_TMEntry(
+        @Param('translationId', ParseIntPipe) translationId: number
+    ) {
+        return await this.translationMemoryService.getOne_TMEntry(translationId);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Post(":translationMemoryId/translations")
+    @HttpCode(HttpStatus.OK)
+    async create_TMEntry(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+        @Body() dto: CreateTranslationMemoryEntryDto
+    ) {
+        return await this.translationMemoryService.create_TMEntry(translationMemoryId, dto);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Patch("translations/:translationId")
+    @HttpCode(HttpStatus.OK)
+    async update_TMEntry(
+        @Param('translationId', ParseIntPipe) translationId: number,
+        @Body() dto: UpdateTranslationMemoryEntryDto
+    ) {
+        return await this.translationMemoryService.update_TMEntry(translationId, dto);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Delete("translations/:translationId")
+    @HttpCode(HttpStatus.OK)
+    async delete_TMEntry(
+        @Param('translationId', ParseIntPipe) translationId: number
+    ) {
+        return await this.translationMemoryService.delete_TMEntry(translationId);
+    }
+}

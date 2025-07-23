@@ -210,7 +210,6 @@ export class FileTranslationService {
         return {
           language_id: item.language_id,
           language_code: item.language_code,
-          language_name: item.name
         }
       }),
       dossier: dossier.map((item) => {
@@ -245,8 +244,8 @@ export class FileTranslationService {
       return {
         file_name: item.file_name,
         file_path: item.file_path,
-        source_lang: item.source_lang.name,
-        target_lang: item.target_lang.name,
+        source_lang: item.source_lang.language_code,
+        target_lang: item.target_lang.language_code,
         dossier_name: item.dossier?.dossier_name,
         aiModel_name: item.aIModel?.name_model,
         status: item.status,

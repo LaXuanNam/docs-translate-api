@@ -103,7 +103,6 @@ export class TextTranslationService {
         return {
           language_id: item.language_id,
           language_code: item.language_code,
-          language_name: item.name
         }
       }),
       dossier: dossier.map((item) => {

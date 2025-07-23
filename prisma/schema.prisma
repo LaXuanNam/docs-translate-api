@@ -127,16 +127,6 @@ enum Glossary_Category {
   FINANCE
 }
 
-enum LanguageName {
-  VIETNAMESE
-  ENGLISH
-  JAPANESE
-  KOREAN
-  CHINESE
-  FRENCH
-  GERMAN
-}
-
 enum LanguageCode {
   vi
   en
@@ -270,6 +260,7 @@ model Project {
   project_members           ProjectMember[]
   file_translation_requests FileTranslationRequest[]
   translation_text_requests TranslationTextRequest[]
+  translation_memory_entries TranslationMemoryEntry[]
 }
 
 // quản lý user tham gia project với vai trò gì
@@ -293,7 +284,6 @@ model ProjectMember {
 model Language {
   language_id   Int          @id @default(autoincrement())
   language_code LanguageCode @unique
-  name          LanguageName @unique
 
   glossaries_src             UserGlossary[]           @relation("GlossarySourceLang")
   glossaries_tgt             UserGlossary[]           @relation("GlossaryTargetLang")
@@ -431,6 +421,7 @@ model TranslationMemory {
   tm_id          Int       @id @default(autoincrement())
   created_by     Int
   tm_name        String
+  description    String?
   source_lang_id Int
   target_lang_id Int
   created_at     DateTime  @default(now())
@@ -441,7 +432,7 @@ model TranslationMemory {
   source_lang              Language                 @relation("TranslationMemorySourceLang", fields: [source_lang_id], references: [language_id])
   target_lang              Language                 @relation("TranslationMemoryTargetLang", fields: [target_lang_id], references: [language_id])
   file_translation_results FileTranslationResult[]
-  enties                   TranslationMemoryEntry[]
+  entries                   TranslationMemoryEntry[]
   dossier_tms              DossierTM[]
 }
 
@@ -451,12 +442,14 @@ model TranslationMemoryEntry {
   tm_id       Int
   source_text String
   target_text String
-  usage_count Int
+  usage_count Int       @default(0)
+  project_id  Int?
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
   deleted_at  DateTime?
 
   translation_memory TranslationMemory @relation(fields: [tm_id], references: [tm_id])
+  project            Project?           @relation(fields: [project_id], references: [project_id])
 }
 
 // Tạo hồ sơ hình 4.1

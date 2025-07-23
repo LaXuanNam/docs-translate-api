@@ -1,11 +1,5 @@
-import {
-  IsBoolean,
-  IsNotEmpty,
-  IsOptional,
-  IsPositive,
-  IsString,
-} from 'class-validator';
-import { LanguageName } from 'libs/utils/enum';
+import { IsBoolean, IsEnum, IsOptional, IsPositive } from "class-validator";
+import { LanguageCode } from "libs/utils/enum";
 
 export class UpdateSettingDto {
   @IsOptional()
@@ -16,9 +10,9 @@ export class UpdateSettingDto {
   @IsBoolean()
   notifications?: boolean;
 
-  @IsOptional()
-  @IsString()
-  default_language?: LanguageName;
+    @IsOptional()
+    @IsEnum(LanguageCode, { message: "Default Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
+    default_language?: LanguageCode
 
   @IsOptional()
   @IsPositive()

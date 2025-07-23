@@ -143,16 +143,6 @@ export enum Glossary_Category {
   FINANCE = 'FINANCE',
 }
 
-export enum LanguageName {
-  VIETNAMESE = 'VIETNAMESE',
-  ENGLISH = 'ENGLISH',
-  JAPANESE = 'JAPANESE',
-  KOREAN = 'KOREAN',
-  CHINESE = 'CHINESE',
-  FRENCH = 'FRENCH',
-  GERMAN = 'GERMAN',
-}
-
 export enum LanguageCode {
   vi = 'vi',
   en = 'en',
