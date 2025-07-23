@@ -1,4 +1,9 @@
-export const ValuesImportant = ['password', 'refreshToken', 'oldPassword', 'newPassword'];
+export const ValuesImportant = [
+  'password',
+  'refreshToken',
+  'oldPassword',
+  'newPassword',
+];
 
 export enum RoleType {
   USER = 'USER',
@@ -130,32 +135,32 @@ export enum Status_text {
 }
 
 export enum Glossary_Category {
-  ENGINEERING = "ENGINEERING",
-  LEGAL = "LEGAL",
-  HEALTHCARE = "HEALTHCARE",
-  BUSINESS = "BUSINESS",
-  MARKETING = "MARKETING",
-  FINANCE = "FINANCE",
+  ENGINEERING = 'ENGINEERING',
+  LEGAL = 'LEGAL',
+  HEALTHCARE = 'HEALTHCARE',
+  BUSINESS = 'BUSINESS',
+  MARKETING = 'MARKETING',
+  FINANCE = 'FINANCE',
 }
 
 export enum LanguageName {
-  VIETNAMESE = "VIETNAMESE",
-  ENGLISH = "ENGLISH",
-  JAPANESE = "JAPANESE",
-  KOREAN = "KOREAN",
-  CHINESE = "CHINESE",
-  FRENCH = "FRENCH",
-  GERMAN = "GERMAN",
+  VIETNAMESE = 'VIETNAMESE',
+  ENGLISH = 'ENGLISH',
+  JAPANESE = 'JAPANESE',
+  KOREAN = 'KOREAN',
+  CHINESE = 'CHINESE',
+  FRENCH = 'FRENCH',
+  GERMAN = 'GERMAN',
 }
 
 export enum LanguageCode {
-  vi = "vi",
-  en = "en",
-  ja = "ja",
-  ko = "ko",
-  zh = "zh",
-  fr = "fr",
-  de = "de",
+  vi = 'vi',
+  en = 'en',
+  ja = 'ja',
+  ko = 'ko',
+  zh = 'zh',
+  fr = 'fr',
+  de = 'de',
 }
 
 export enum ItemMessage {

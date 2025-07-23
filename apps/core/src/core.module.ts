@@ -21,6 +21,7 @@ import { SettingModule } from './modules/settings/setting.module';
 import { AIModelModule } from './modules/AI-model/AI-model.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CleanUpService } from './modules/project/services/clean-up.service';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 const applications = [
   HealthModule,
@@ -60,6 +61,7 @@ const applications = [
     ProjectModule,
     TextTranslationModule,
     ScheduleModule.forRoot(),
+    DashboardModule,
   ],
   providers: [CleanUpService],
 })

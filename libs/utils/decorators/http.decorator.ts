@@ -17,7 +17,7 @@ import {
 
 import { AuthUserInterceptor } from '../interceptors';
 import { ProjectRolePermissionType, PermissionTypeOfSystem } from '../enum';
-import { AuthGuard, PermissionsGuard } from '../guards';
+import { AuthGuard, PermissionsGuard, ProjectPermissionGuard, RolesGuard } from '../guards';
 import { Permissions } from './permission.decorator';
 import { ProjectPermissions } from './project-permission.decorator';
 
@@ -45,7 +45,7 @@ export function AuthProject(
   return applyDecorators(
     SetMetadata('isPublic', isPublic),
     ProjectPermissions(projectPermissions),
-    UseGuards(RolesGuard),
+    UseGuards(ProjectPermissionGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
   );

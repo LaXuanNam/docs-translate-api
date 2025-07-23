@@ -513,7 +513,7 @@ model AIModel {
   name_model      String
   provider        AIModelProvider
   api_key         String
-  custom_endpoint String?
+  custom_endPoint String?
   max_token       Int
   temperature     Float
   top_p           Float

@@ -1,8 +1,17 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { TextTranslationService } from './text-translation.service';
 import { CreateTextTranslationDto } from './dto/create-text-translation.dto';
 import { UpdateTextTranslationDto } from './dto/update-text-translation.dto';
-import { Auth, AuthGuard, AuthUser } from 'libs/utils';
 import { Auth, AuthGuard, AuthUser } from 'libs/utils';
 import { Request } from 'express';
 import { UserDto } from '../users/dto/user.dto';
@@ -15,7 +24,9 @@ import { TextTranslationDto } from './dto/text-translation.dto';
   tag: 'Text-translation',
 })
 export class TextTranslationController {
-  constructor(private readonly textTranslationService: TextTranslationService) { }
+  constructor(
+    private readonly textTranslationService: TextTranslationService,
+  ) {}
 
   @Auth()
   @Post('translation')
