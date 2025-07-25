@@ -1,6 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsNotEmpty, IsOptional, IsPositive, IsString, MaxLength, MinLength } from "class-validator";
-import { Glossary_Category } from "libs/utils/enum";
+import { Field_directory } from "libs/utils/enum";
 
 export class CreateUserGlossaryDto {
   @ApiProperty({
@@ -53,5 +53,5 @@ export class CreateUserGlossaryDto {
   })
   @IsString()
   @IsNotEmpty()
-  category: Glossary_Category
+  category: Field_directory
 }

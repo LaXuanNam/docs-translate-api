@@ -1,12 +1,12 @@
 import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from "class-validator";
-import { Glossary_Category, Status } from "libs/utils/enum";
+import { Field_directory, Status } from "libs/utils/enum";
 import { DefaultPaginationDto } from "libs/utils/pagination/pagination.dto";
 
 export class GetAllUserGlossaryDto extends DefaultPaginationDto {
   @IsOptional()
-  @IsEnum(Glossary_Category, 
+  @IsEnum(Field_directory,
     { message: 'Category must be one of these "ENGINEERING", "LEGAL", "HEALTHCARE", "BUSINESS", "MARKETING", "FINANCE"' })
-  category?: Glossary_Category;
+  category?: Field_directory;
 
   @IsOptional()
   @IsString()

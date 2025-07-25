@@ -37,6 +37,7 @@ export enum PermissionTypeOfSystem {
   MANAGE_SETTINGS = 'MANAGE_SETTINGS',
 }
 
+
 export enum ProjectRoleType {
   OWNER = 'OWNER',
   EDITOR = 'EDITOR',
@@ -44,17 +45,16 @@ export enum ProjectRoleType {
 }
 
 export enum ProjectRolePermissionType {
-  CREATE_PROJECT = 'CREATE_PROJECT',
   DELETE_PROJECT = 'DELETE_PROJECT',
   UPDATE_PROJECT = 'UPDATE_PROJECT',
-  CREATE_MEMBER = 'CREATE_MEMBER',
+  READ_PROJECT = 'READ_PROJECT',
+  ADD_MEMBER = 'ADD_MEMBER',
   DELETE_MEMBER = 'DELETE_MEMBER',
   UPDATE_MEMBER = 'UPDATE_MEMBER',
   TRANSLATIONS_TEXT = 'TRANSLATIONS_TEXT',
-  TRAMSLATIONS_FILE = 'TRAMSLATIONS_FILE',
-  VIEWER_TEXT = 'VIEWER_TEXT',
-  VIEWER_FILE = 'VIEWER_FILE',
-  VIEWER_MEMBER = 'VIEWER_MEMBER',
+  TRANSLATIONS_FILE = 'TRANSLATIONS_FILE',
+  READ_TEXT = 'READ_TEXT',
+  READ_FILE = 'READ_FILE',
 }
 
 export enum TokenType {
@@ -120,7 +120,7 @@ export enum Status_file {
   COMPLETED = 'COMPLETED',
   ERROR = 'ERROR',
   PENDING = 'PENDING',
-  DRAPT = 'DRAPT',
+  DRAFT = 'DRAFT',
 }
 
 export enum Status_project {
@@ -131,17 +131,28 @@ export enum Status_project {
 
 export enum Status_text {
   COMPLETED = 'COMPLETED',
-  DRAPT = 'DRAPT',
+  DRAFT = 'DRAFT',
 }
 
-export enum Glossary_Category {
-  ENGINEERING = 'ENGINEERING',
-  LEGAL = 'LEGAL',
-  HEALTHCARE = 'HEALTHCARE',
-  BUSINESS = 'BUSINESS',
-  MARKETING = 'MARKETING',
-  FINANCE = 'FINANCE',
+export enum Field_directory {
+  ENGINEERING = "ENGINEERING",
+  LEGAL = "LEGAL",
+  HEALTHCARE = "HEALTHCARE",
+  BUSINESS = "BUSINESS",
+  MARKETING = "MARKETING",
+  FINANCE = "FINANCE",
+  EDUCATION = 'EDUCATION',
 }
+
+export const FIELD_DIRECTORY_LABELS: Record<Field_directory, string> = {
+  ENGINEERING: "Kỹ thuật",
+  LEGAL: "Pháp lý",
+  HEALTHCARE: "Y tế",
+  BUSINESS: "Kinh doanh",
+  MARKETING: "Maketing",
+  FINANCE: "Tài chính",
+  EDUCATION: 'Giáo dục',
+};
 
 export enum LanguageCode {
   vi = 'vi',
@@ -170,4 +181,55 @@ export enum AIModelProvider {
   Google = 'Google',
   Groq = 'Groq',
   xAI = 'xAI',
+}
+
+
+export enum Tone {
+  PROFESSIONAL = 'PROFESSIONAL',
+  FRIENDLY = 'FRIENDLY',
+  SERIOUS = 'SERIOUS',
+  CREATIVE = 'CREATIVE',
+  NEUTRAL = 'NEUTRAL',
+}
+
+export const TONE_LABELS: Record<Tone, string> = {
+  PROFESSIONAL: 'Chuyên nghiệp',
+  FRIENDLY: 'Thân thiện',
+  SERIOUS: 'Ngiêm túc',
+  CREATIVE: 'Sáng tạo',
+  NEUTRAL: 'Trung tính',
+};
+
+export enum Formality {
+  VERYFORMAL = 'VERYFORMAL',
+  FORMAL = 'FORMAL',
+  MEDIUM = 'MEDIUM',
+  COMFORTABLE = 'COMFORTABLE',
+  VERYCOMFORTABLE = 'VERYCOMFORTABLE',
+}
+
+export const FORMALITY_LABELS: Record<Formality, string> = {
+  VERYFORMAL: 'Rất trang trọng',
+  FORMAL: 'Trang trọng',
+  MEDIUM: 'Trung bình',
+  COMFORTABLE: 'Thoải mái',
+  VERYCOMFORTABLE: 'Rất thoải mái',
+};
+
+export enum DossierRoleType {
+  OWNER = 'OWNER',
+  EDITOR = 'EDITOR',
+  VIEWER = 'VIEWER',
+}
+
+export enum DossierPermissionType {
+  READ_DOSSIER = 'READ_DOSSIER',
+  UPDATE_DOSSIER = 'UPDATE_DOSSIER',
+  DELETE_DOSSIER = 'DELETE_DOSSIER',
+  ADD_MEMBER = 'ADD_MEMBER',
+  DELETE_MEMBER = 'DELETE_MEMBER',
+  UPDATE_MEMBER = 'UPDATE_MEMBER',
+  READ_RESOURCE = 'READ_RESOURCE',
+  ADD_RESOURCE = 'ADD_RESOURCE',
+  DELETE_RESOURCE = 'DELETE_RESOURCE',
 }

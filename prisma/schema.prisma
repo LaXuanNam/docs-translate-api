@@ -83,7 +83,7 @@ enum Status_file {
   COMPLETED
   ERROR
   PENDING
-  DRAPT
+  DRAFT
 }
 
 enum Status_project {
@@ -94,7 +94,7 @@ enum Status_project {
 
 enum Status_text {
   COMPLETED
-  DRAPT
+  DRAFT
 }
 
 enum ProjectRoleType {
@@ -104,27 +104,26 @@ enum ProjectRoleType {
 }
 
 enum ProjectRolePermissionType {
-  CREATE_PROJECT
   DELETE_PROJECT
   UPDATE_PROJECT
   READ_PROJECT
-  CREATE_MEMBER
+  ADD_MEMBER
   DELETE_MEMBER
   UPDATE_MEMBER
-  READ_MEMBER
   TRANSLATIONS_TEXT
-  TRAMSLATIONS_FILE
+  TRANSLATIONS_FILE
   READ_TEXT
   READ_FILE
 }
 
-enum Glossary_Category {
+enum Field_directory {
   ENGINEERING
   LEGAL
   HEALTHCARE
   BUSINESS
   MARKETING
   FINANCE
+  EDUCATION
 }
 
 enum LanguageCode {
@@ -172,6 +171,40 @@ enum PermissionTypeOfSystem {
   MANAGE_SETTINGS
 }
 
+enum Tone {
+  PROFESSIONAL
+  FRIENDLY
+  SERIOUS
+  CREATIVE
+  NEUTRAL
+}
+
+enum Formality {
+  VERYFORMAL
+  FORMAL
+  MEDIUM
+  COMFORTABLE
+  VERYCOMFORTABLE
+}
+
+enum DossierRoleType {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum DossierPermissionType {
+  READ_DOSSIER
+  UPDATE_DOSSIER
+  DELETE_DOSSIER
+  ADD_MEMBER
+  DELETE_MEMBER
+  UPDATE_MEMBER
+  READ_RESOURCE
+  ADD_RESOURCE
+  DELETE_RESOURCE
+}
+
 model SystemRole {
   system_role_id Int    @id @default(autoincrement())
   role_name      String
@@ -188,6 +221,14 @@ model ProjectRole {
   project_role_permissions ProjectRolePermission[]
 }
 
+model DossierRole {
+  dossier_role_id Int             @id @default(autoincrement())
+  role_type       DossierRoleType @default(VIEWER)
+
+  dossier_members          DossierMember[]
+  dossier_role_permissions DossierRolePermission[]
+}
+
 model SystemPermission {
   system_permission_id Int                    @id @default(autoincrement())
   permission_type      PermissionTypeOfSystem
@@ -199,6 +240,14 @@ model ProjectPermission {
   permission_type       ProjectRolePermissionType @default(READ_PROJECT)
 
   project_role_permission ProjectRolePermission[]
+}
+
+model DossierPermission {
+  dossier_permission_id Int                   @id @default(autoincrement())
+  dossier_type          DossierPermissionType @default(READ_DOSSIER)
+
+  project_role_permission DossierPermissionType[]
+  DossierRolePermission   DossierRolePermission[]
 }
 
 model SystemRolePermission {
@@ -219,6 +268,16 @@ model ProjectRolePermission {
   project_permissions ProjectPermission @relation(fields: [project_permission_id], references: [project_permission_id])
 
   @@id([project_role_id, project_permission_id])
+}
+
+model DossierRolePermission {
+  dossier_role_id       Int
+  dossier_permission_id Int
+
+  dossier_role       DossierRole       @relation(fields: [dossier_role_id], references: [dossier_role_id])
+  dossier_permission DossierPermission @relation(fields: [dossier_permission_id], references: [dossier_permission_id])
+
+  @@id([dossier_role_id, dossier_permission_id])
 }
 
 model User {
@@ -243,6 +302,8 @@ model User {
   created_translation_memories      TranslationMemory[]      @relation("CreatedTranslationMemories")
   created_dossiers                  Dossier[]                @relation("CreatedDossiers")
   created_ai_models                 AIModel[]                @relation("CreatedAIModels")
+  DossierMember                     DossierMember[]
+  userGlossaryEntry                 UserGlossaryEntry[]      @relation("CreatedGlossaryEntry")
 }
 
 // Lưu dự án dịch thuật
@@ -256,10 +317,10 @@ model Project {
   updated_at   DateTime       @updatedAt
   deleted_at   DateTime?
 
-  creator                   User                     @relation("CreatedProjects", fields: [created_by], references: [user_id])
-  project_members           ProjectMember[]
-  file_translation_requests FileTranslationRequest[]
-  translation_text_requests TranslationTextRequest[]
+  creator                    User                     @relation("CreatedProjects", fields: [created_by], references: [user_id])
+  project_members            ProjectMember[]
+  file_translation_requests  FileTranslationRequest[]
+  translation_text_requests  TranslationTextRequest[]
   translation_memory_entries TranslationMemoryEntry[]
 }
 
@@ -285,8 +346,8 @@ model Language {
   language_id   Int          @id @default(autoincrement())
   language_code LanguageCode @unique
 
-  glossaries_src             UserGlossary[]           @relation("GlossarySourceLang")
-  glossaries_tgt             UserGlossary[]           @relation("GlossaryTargetLang")
+  glossaryEntry_src          UserGlossaryEntry[]      @relation("GlossarySourceLang")
+  glossaryEntry_tgt          UserGlossaryEntry[]      @relation("GlossaryTargetLang")
   tm_src                     TranslationMemory[]      @relation("TranslationMemorySourceLang")
   tm_tgt                     TranslationMemory[]      @relation("TranslationMemoryTargetLang")
   dossiers_src               Dossier[]                @relation("DossierSourceLang")
@@ -329,7 +390,7 @@ model FileTranslationRequest {
   prompt_id              Int?
   ai_model_id            Int?
   word_count             Int
-  status                 Status_file @default(DRAPT)
+  status                 Status_file @default(DRAFT)
   progress               Int
   created_at             DateTime    @default(now())
   updated_at             DateTime    @updatedAt
@@ -379,7 +440,7 @@ model TranslationTextRequest {
   ai_model_id     Int?
   source_text     String
   translated_text String
-  status          Status_text @default(DRAPT)
+  status          Status_text @default(DRAFT)
   req_id          String?     @unique
   created_at      DateTime    @default(now())
   updated_at      DateTime    @updatedAt
@@ -397,23 +458,37 @@ model TranslationTextRequest {
 
 // quản lý từ điển người dùng
 model UserGlossary {
-  glossary_id     Int               @id @default(autoincrement())
+  glossary_id   Int             @id @default(autoincrement())
+  created_by    Int
+  glossary_name String
+  description   String?
+  category      Field_directory
+  created_at    DateTime        @default(now())
+  updated_at    DateTime        @updatedAt
+  deleted_at    DateTime?
+
+  creator                  User                    @relation("CreatedGlossaries", fields: [created_by], references: [user_id])
+  file_translation_results FileTranslationResult[]
+  dossier_glossaries       DossierGlossary[]
+  user_glossaries_entries  UserGlossaryEntry[]     @relation("BelongToGlossaries")
+}
+
+model UserGlossaryEntry {
+  entry_id        Int       @id @default(autoincrement())
+  glossary_id     Int
   created_by      Int
   original_term   String
   translated_term String
   source_lang_id  Int
   target_lang_id  Int
-  category        Glossary_Category
-  description     String?
-  created_at      DateTime          @default(now())
-  updated_at      DateTime          @updatedAt
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
   deleted_at      DateTime?
 
-  creator                  User                    @relation("CreatedGlossaries", fields: [created_by], references: [user_id])
-  source_lang              Language                @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
-  target_lang              Language                @relation("GlossaryTargetLang", fields: [target_lang_id], references: [language_id])
-  file_translation_results FileTranslationResult[]
-  dossier_glossaries       DossierGlossary[]
+  creator     User         @relation("CreatedGlossaryEntry", fields: [created_by], references: [user_id])
+  Glossary    UserGlossary @relation("BelongToGlossaries", fields: [glossary_id], references: [glossary_id])
+  source_lang Language     @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang Language     @relation("GlossaryTargetLang", fields: [target_lang_id], references: [language_id])
 }
 
 // Quản lý TM (bộ nhớ dịch) của user
@@ -432,7 +507,7 @@ model TranslationMemory {
   source_lang              Language                 @relation("TranslationMemorySourceLang", fields: [source_lang_id], references: [language_id])
   target_lang              Language                 @relation("TranslationMemoryTargetLang", fields: [target_lang_id], references: [language_id])
   file_translation_results FileTranslationResult[]
-  entries                   TranslationMemoryEntry[]
+  entries                  TranslationMemoryEntry[]
   dossier_tms              DossierTM[]
 }
 
@@ -449,19 +524,25 @@ model TranslationMemoryEntry {
   deleted_at  DateTime?
 
   translation_memory TranslationMemory @relation(fields: [tm_id], references: [tm_id])
-  project            Project?           @relation(fields: [project_id], references: [project_id])
+  project            Project?          @relation(fields: [project_id], references: [project_id])
 }
 
 // Tạo hồ sơ hình 4.1
 model Dossier {
-  dossier_id     Int       @id @default(autoincrement())
-  dossier_name   String
-  source_lang_id Int
-  target_lang_id Int
-  created_by     Int
-  created_at     DateTime  @default(now())
-  updated_at     DateTime  @updatedAt
-  deleted_at     DateTime?
+  dossier_id          Int             @id @default(autoincrement())
+  dossier_name        String
+  field               Field_directory @default(ENGINEERING)
+  description         String?
+  source_lang_id      Int
+  target_lang_id      Int
+  tone                Tone            @default(PROFESSIONAL)
+  formality           Formality       @default(FORMAL)
+  custom_instructions String?
+  isDefault           Boolean         @default(false)
+  created_by          Int
+  created_at          DateTime        @default(now())
+  updated_at          DateTime        @updatedAt
+  deleted_at          DateTime?
 
   creator                User                     @relation("CreatedDossiers", fields: [created_by], references: [user_id])
   source_lang            Language                 @relation("DossierSourceLang", fields: [source_lang_id], references: [language_id])
@@ -470,6 +551,23 @@ model Dossier {
   fileTranslationRequest FileTranslationRequest[]
   dossier_glossaries     DossierGlossary[]
   dossier_tms            DossierTM[]
+  DossierMember          DossierMember[]
+}
+
+model DossierMember {
+  dossier_member_id Int       @id @default(autoincrement())
+  dossier_id        Int
+  user_id           Int
+  dossier_role_id   Int
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+  deleted_at        DateTime?
+
+  dossier      Dossier     @relation(fields: [dossier_id], references: [dossier_id])
+  user         User        @relation(fields: [user_id], references: [user_id])
+  dossier_role DossierRole @relation(fields: [dossier_role_id], references: [dossier_role_id])
+
+  @@unique([dossier_id, user_id])
 }
 
 // Hồ sơ gắn với những từ điển nào

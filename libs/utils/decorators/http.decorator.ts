@@ -16,10 +16,12 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthUserInterceptor } from '../interceptors';
-import { ProjectRolePermissionType, PermissionTypeOfSystem } from '../enum';
+import { DossierPermissionType, PermissionTypeOfSystem, ProjectRolePermissionType } from '../enum';
 import { AuthGuard, PermissionsGuard, ProjectPermissionGuard, RolesGuard } from '../guards';
-import { Permissions } from './permission.decorator';
 import { ProjectPermissions } from './project-permission.decorator';
+import { DossierPermissions } from './dossier-permission.decorator';
+import { DossierPermissionGuard } from '../guards/dossier-permission.guard';
+import { Permissions } from './permission.decorator';
 
 export function Auth(
   permissions: PermissionTypeOfSystem[] = [],
@@ -36,6 +38,7 @@ export function Auth(
   );
 }
 
+
 export function AuthProject(
   projectPermissions: ProjectRolePermissionType[] = [],
   options?: { public?: boolean },
@@ -46,6 +49,21 @@ export function AuthProject(
     SetMetadata('isPublic', isPublic),
     ProjectPermissions(projectPermissions),
     UseGuards(ProjectPermissionGuard),
+    ApiBearerAuth(),
+    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
+  );
+}
+
+export function AuthDossier(
+  dossierPermissions: DossierPermissionType[] = [],
+  options?: { public?: boolean },
+): MethodDecorator {
+  const isPublic = options?.public ?? false;
+
+  return applyDecorators(
+    SetMetadata('isPublic', isPublic),
+    DossierPermissions(dossierPermissions),
+    UseGuards(DossierPermissionGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
   );

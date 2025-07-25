@@ -1,36 +1,92 @@
-import { IsString, IsNumber, IsOptional, IsDate, IsEnum } from 'class-validator';
-import { Status_file } from 'libs/utils/enum';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsString, IsNumber, IsOptional, IsEnum, IsNotEmpty, IsPositive } from "class-validator";
+import { Status_file } from "libs/utils/enum";
 
 export class CreateFileTranslationDto {
-    @IsString()
+    @ApiProperty({
+        description: 'File key (unique identifier)',
+        example: 'abc123xyz'
+    })
+    @IsString({ message: 'Key must be a string' })
+    @IsNotEmpty({ message: 'Key is required' })
     key: string;
 
-    @IsString()
+    @ApiProperty({
+        description: 'Original file name',
+        example: 'document.docx'
+    })
+    @IsString({ message: 'File name must be a string' })
+    @IsNotEmpty({ message: 'File name is required' })
     file_name: string;
 
+    @ApiProperty({
+        description: 'Project ID',
+        example: 5,
+        type: Number
+    })
+    @IsNumber({}, { message: 'Project ID must be a number' })
+    @IsPositive({ message: 'Project ID must be a positive number' })
     project_id: number;
 
-    @IsNumber()
+    @ApiProperty({
+        description: 'Source language ID',
+        example: 1,
+        type: Number
+    })
+    @IsNumber({}, { message: 'Source language ID must be a number' })
+    @IsPositive({ message: 'Source language ID must be a positive number' })
     source_lang_id: number;
 
-    @IsNumber()
+    @ApiProperty({
+        description: 'Target language ID',
+        example: 2,
+        type: Number
+    })
+    @IsNumber({}, { message: 'Target language ID must be a number' })
+    @IsPositive({ message: 'Target language ID must be a positive number' })
     target_lang_id: number;
 
+    @ApiPropertyOptional({
+        description: 'Prompt for AI translation (optional)',
+        example: 'Translate with formal tone.'
+    })
     @IsOptional()
-    @IsNumber()
-    prompt_id?: number;
+    @IsString({ message: 'Prompt text must be a string' })
+    prompt_text: string;
 
+    @ApiPropertyOptional({
+        description: 'Dossier ID (optional)',
+        example: 7,
+        type: Number
+    })
     @IsOptional()
-    @IsNumber()
+    @IsNumber({}, { message: 'Dossier ID must be a number' })
     dossier_id?: number;
 
+    @ApiPropertyOptional({
+        description: 'AI module ID (optional)',
+        example: 3,
+        type: Number
+    })
     @IsOptional()
-    @IsNumber()
+    @IsNumber({}, { message: 'AI module ID must be a number' })
     ai_module_id?: number;
 
-    @IsNumber()
+    @ApiProperty({
+        description: 'File size (bytes)',
+        example: 204800,
+        type: Number
+    })
+    @IsNumber({}, { message: 'Size must be a number' })
+    @IsPositive({ message: 'Size must be a positive number' })
     size: number;
 
-    @IsEnum(Status_file)
+    @ApiPropertyOptional({
+        description: 'File translation status',
+        example: Status_file.UPLOAD,
+        enum: Status_file
+    })
+    @IsOptional()
+    @IsEnum(Status_file, { message: 'Invalid status' })
     status?: Status_file;
 }

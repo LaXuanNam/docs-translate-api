@@ -14,9 +14,10 @@ export class TokenService {
     private readonly prismaService: PrismaService,
   ) { }
 
-  private async createAccessToken(data: { name: string; email: string; role_id: number }) {
+  private async createAccessToken(data: { user_id: number; name: string; email: string; role_id: number }) {
     return await this.jwtService.signAsync(
       {
+        user_id: data.user_id,
         name: data.name,
         email: data.email,
         type: TokenType.ACCESS_TOKEN,
@@ -26,9 +27,10 @@ export class TokenService {
     );
   }
 
-  private async createRefreshToken(data: { name: string; email: string; role_id: number }) {
+  private async createRefreshToken(data: { user_id: number; name: string; email: string; role_id: number }) {
     return await this.jwtService.signAsync(
       {
+        user_id: data.user_id,
         name: data.name,
         email: data.email,
         type: TokenType.ACCESS_TOKEN,
@@ -40,12 +42,14 @@ export class TokenService {
 
   async signToken(user: User, isAccessToken = false) {
     const accessToken = await this.createAccessToken({
+      user_id: user.user_id,
       name: user.name,
       email: user.email,
       role_id: user.system_role_id,
     });
 
     const refreshToken = await this.createRefreshToken({
+      user_id: user.user_id,
       name: user.name,
       email: user.email,
       role_id: user.system_role_id,

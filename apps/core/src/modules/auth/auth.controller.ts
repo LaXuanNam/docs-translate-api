@@ -37,21 +37,6 @@ export class AuthController {
     return this.authService.login(body);
   }
 
-  @Post('microsoft')
-  @HttpCode(HttpStatus.OK)
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        token: { type: 'string' },
-      },
-      required: ['code'],
-    }
-  })
-  async loginMicrosoft(@Body() body: { code: string }) {
-    return this.authService.loginMicrosoft(body.code);
-  }
-
   @Post('refresh')
   @AuthRefreshToken()
   @HttpCode(HttpStatus.OK)
@@ -61,7 +46,7 @@ export class AuthController {
     return this.authService.generateNewToken(user, true);
   }
 
-  @Get('microsoft')
+  @Get('microsoft/login')
   async microsoftLogin(@Res() res: Response) {
     const params = new URLSearchParams({
       client_id: process.env.MICROSOFT_AZURE_CLIENT_ID!,
@@ -71,7 +56,6 @@ export class AuthController {
       scope: 'openid profile email',
     });
 
-    // ⚠️ Quan trọng: thay common = tenantId để giới hạn người dùng nội bộ
     const redirectUrl = `https://login.microsoftonline.com/${process.env.MICROSOFT_AZURE_TENANT_ID}/oauth2/v2.0/authorize?${params.toString()}`;
 
     return res.redirect(redirectUrl);
@@ -79,7 +63,14 @@ export class AuthController {
 
   @Get('microsoft/redirect')
   async microsoftRedirect(@Query('code') code: string, @Res() res: Response) {
-    return res.send(`Your code is: ${code}`);
-    // return
+    try {
+      const loginResult = await this.authService.loginMicrosoft(code);
+
+      const frontendRedirectUri = process.env.FRONTEND_REDIRECT_URI || 'http://localhost:3001/auth';
+      const redirectUrl = `${frontendRedirectUri}?access_token=${loginResult.accessToken}&refresh_token=${loginResult.refreshToken}`;
+      return res.redirect(redirectUrl);
+    } catch (err) {
+      return res.status(400).send({ message: err.message || 'Microsoft login failed' });
+    }
   }
 }

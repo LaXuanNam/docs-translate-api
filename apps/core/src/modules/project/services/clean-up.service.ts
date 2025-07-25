@@ -9,7 +9,6 @@ export class CleanUpService {
     @Cron('*/10 * * * *')
     async deleteExpiredDrafts() {
         const now = new Date();
-        console.log('>>>>>>>>>>>>> Cron job running at', new Date(), 'UTC', now);
 
         const expiredFiles = await this.prisma.fileTranslationRequest.findMany({
             where: {
@@ -17,9 +16,7 @@ export class CleanUpService {
                 expiresAt: { lt: now }
             }
         });
-        console.log('>>>>>>>>>expiredFiles', expiredFiles);
         const expiredIds = expiredFiles.map(f => f.translation_request_id);
-        console.log('>>>>>>>>>expiredIds', expiredIds);
 
         await this.prisma.fileTranslationResult.deleteMany({
             where: { translation_request_id: { in: expiredIds } }

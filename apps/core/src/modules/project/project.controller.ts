@@ -44,21 +44,21 @@ export class ProjectController {
   }
 
   @Auth()
-  @AuthProject([ProjectRolePermissionType.TRAMSLATIONS_FILE])
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
   @Post('translation-file-in-project')
   translationFileInProject(@Body() body: { filename: string, ext: string }) {
     return this.projectService.translationFileInProject(body);
   }
 
   @Auth()
-  @AuthProject([ProjectRolePermissionType.TRAMSLATIONS_FILE])
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
   @Post('save-file-project')
   saveFileProject(@Body() body: CreateFileTranslationDto) {
     return this.projectService.saveFileProject(body);
   }
 
   @Auth()
-  @AuthProject([ProjectRolePermissionType.CREATE_MEMBER])
+  @AuthProject([ProjectRolePermissionType.ADD_MEMBER])
   @Post('add-member-project')
   addMemberProject(@Body() body: MemberProjectDto) {
     return this.projectService.addMemberProject(body);

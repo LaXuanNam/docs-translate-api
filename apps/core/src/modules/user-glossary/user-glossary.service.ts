@@ -11,7 +11,7 @@ import { assignPaging, returnPaging } from "libs/utils/helpers";
 
 @Injectable()
 export class UserGlossaryService {
-    constructor(private readonly prismaService: PrismaService) {}
+    constructor(private readonly prismaService: PrismaService) { }
 
     private async findByGlossaryId(glossaryId: number) {
         const glossary = await this.prismaService.userGlossary.findFirst({
@@ -52,7 +52,7 @@ export class UserGlossaryService {
             const totalItems = await this.prismaService.userGlossary.count({
                 where: whereCondition,
             });
-        
+
             return returnPaging(data, totalItems, pagingParams);
         } catch (error) {
             throw new ApiException(
@@ -61,7 +61,7 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
-        
+
     }
 
     async getOne(glossaryId: number) {
@@ -165,19 +165,19 @@ export class UserGlossaryService {
             )
         }
         try {
-            const updatedUserGlossary = await this.prismaService.userGlossary.update({
-                where: {
-                    glossary_id: glossaryId
-                },
-                data: {
-                    original_term: dto.original_term ?? existUserGlossary.original_term,
-                    translated_term: dto.translated_term ?? existUserGlossary.translated_term,
-                    source_lang_id: dto.source_lang_id ?? existUserGlossary.source_lang_id,
-                    target_lang_id: dto.target_lang_id ?? existUserGlossary.target_lang_id,
-                    category: dto.category ?? existUserGlossary.category,
-                    description: dto.description ?? existUserGlossary.translated_term
-                }
-            })
+            const updatedUserGlossary = true// = await this.prismaService.userGlossary.update({
+            //     where: {
+            //         glossary_id: glossaryId
+            //     },
+            //     data: {
+            //         original_term: dto.original_term ?? existUserGlossary.original_term,
+            //         translated_term: dto.translated_term ?? existUserGlossary.translated_term,
+            //         source_lang_id: dto.source_lang_id ?? existUserGlossary.source_lang_id,
+            //         target_lang_id: dto.target_lang_id ?? existUserGlossary.target_lang_id,
+            //         category: dto.category ?? existUserGlossary.category,
+            //         description: dto.description ?? existUserGlossary.translated_term
+            //     }
+            // })
             return updatedUserGlossary;
         } catch (error) {
             throw new ApiException(
@@ -216,6 +216,6 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
-        
+
     }
 }

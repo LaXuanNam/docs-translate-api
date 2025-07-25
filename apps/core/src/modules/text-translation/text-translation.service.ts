@@ -31,20 +31,22 @@ export class TextTranslationService {
       );
     }
 
-    const aiPayload = {
-      result: {
-        req_id: body.req_id,
-        text: body.text,
-        translated_text: '',
-      },
-      source_lang: source_lang.language_code,
-      target_lang: target_lang.language_code,
-      ai_module_name: aiModel.name_model,
-      prompt_text: body.prompt_text,
-      time_taken: "",
-    };
+    const formData = require('form-data');
+    const form = new formData();
+    form.append('plain_txt', body.text);
+    form.append('file_lang', source_lang.language_code);
+    form.append('dest_lang', target_lang.language_code);
+    form.append('custom_prompt', body.prompt_text);
 
-    const aiRes = await axios.post('https://http://172.16.17.13:5001', aiPayload);
+    const aiRes = await axios.post(
+      'http://172.16.17.13:5000/translate/preview',
+      form,
+      {
+        headers: form.getHeaders(),
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+      }
+    );
 
     const prompt = await this.prisma.prompt.create({
       data: {
@@ -59,9 +61,9 @@ export class TextTranslationService {
         user_id: user_id,
         source_lang_id: source_lang.language_id,
         target_lang_id: target_lang.language_id,
-        req_id: body.req_id,
+        req_id: aiRes.data.result.req_id,
         source_text: body.text,
-        translated_text: aiRes.data.result.translated_text,
+        translated_text: aiRes.data.result.text[0].translated,
         ai_model_id: aiModel.id,
         prompt_id: prompt.prompt_id,
         dossier_id: body.dossier_id,
@@ -82,11 +84,7 @@ export class TextTranslationService {
     })
 
     return {
-      result: {
-        req_id: aiRes.data.result.req_id,
-        text: aiRes.data.result.text,
-        translated_text: aiRes.data.result.translated_text
-      },
+      result: aiRes.data.result,
       time_taken: aiRes.data.time_taken
     };
   }

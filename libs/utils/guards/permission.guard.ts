@@ -9,11 +9,11 @@ import { PermissionTypeOfSystem } from '../enum';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(private readonly reflector: Reflector) { }
 
   canActivate(context: ExecutionContext): boolean {
     const permissions = this.reflector.get<PermissionTypeOfSystem[]>('permissions', context.getHandler());
-    
+
     if (isEmpty(permissions)) {
       return true;
     }

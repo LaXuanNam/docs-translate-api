@@ -10,11 +10,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { TextTranslationService } from './text-translation.service';
-import { CreateTextTranslationDto } from './dto/create-text-translation.dto';
-import { UpdateTextTranslationDto } from './dto/update-text-translation.dto';
-import { Auth, AuthGuard, AuthUser } from 'libs/utils';
-import { Request } from 'express';
-import { UserDto } from '../users/dto/user.dto';
+import { Auth } from 'libs/utils';
 import { CoreControllers } from 'libs/utils/decorators/controller-customer.decorator';
 import { TextTranslationDto } from './dto/text-translation.dto';
 
@@ -26,7 +22,7 @@ import { TextTranslationDto } from './dto/text-translation.dto';
 export class TextTranslationController {
   constructor(
     private readonly textTranslationService: TextTranslationService,
-  ) {}
+  ) { }
 
   @Auth()
   @Post('translation')

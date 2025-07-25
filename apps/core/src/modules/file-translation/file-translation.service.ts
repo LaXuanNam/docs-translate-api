@@ -80,6 +80,14 @@ export class FileTranslationService {
     }
     const buffer = Buffer.concat(chucks);
 
+    const prompt = await this.prisma.prompt.create({
+      data: {
+        prompt_name: '',
+        prompt_text: body.prompt_text,
+        created_by: user_id
+      }
+    });
+
     let task = await this.prisma.fileTranslationRequest.create({
       data: {
         file_key: body.key,
@@ -89,11 +97,11 @@ export class FileTranslationService {
         file_path: '',
         source_lang_id: body.source_lang_id,
         target_lang_id: body.target_lang_id,
-        prompt_id: body.prompt_id,
+        prompt_id: prompt.prompt_id,
         dossier_id: body.dossier_id,
         ai_model_id: body.ai_module_id,
         word_count: 0,
-        status: body.status == null ? Status_file.UPLOAD : Status_file.DRAPT,
+        status: body.status == null ? Status_file.UPLOAD : Status_file.DRAFT,
         progress: 0,
         size: body.size,
         req_id: '',
@@ -110,6 +118,7 @@ export class FileTranslationService {
     formData.append('req_id', body.key);
     formData.append('file_lang', source_lang_code?.language_code || 'auto');
     formData.append('dest_lang', target_lang_code?.language_code || 'vi');
+    formData.append('custom_prompt', target_lang_code?.language_code || 'vi');
 
     const aiApiUrl = 'http://172.16.16.252:5001/translate/preview';
     let aiResult;
@@ -164,7 +173,7 @@ export class FileTranslationService {
       task = await this.prisma.fileTranslationRequest.update({
         where: { translation_request_id: task.translation_request_id },
         data: {
-          status: body.status == null ? Status_file.COMPLETED : Status_file.DRAPT,
+          status: body.status == null ? Status_file.COMPLETED : Status_file.DRAFT,
           progress: 100, req_id: aiResult.result.req_id,
           file_path: exportResult.s3_url,
           word_count: text.length

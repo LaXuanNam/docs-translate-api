@@ -46,4 +46,5 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     );
     return { ...user, role: user.system_roles.role_name, permissions };
   }
+
 }
