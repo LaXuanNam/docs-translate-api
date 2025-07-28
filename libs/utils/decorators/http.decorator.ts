@@ -41,14 +41,13 @@ export function Auth(
 
 export function AuthProject(
   projectPermissions: ProjectRolePermissionType[] = [],
-  options?: { public?: boolean },
+  options?: Partial<{ public: boolean }>,
 ): MethodDecorator {
-  const isPublic = options?.public ?? false;
+  const isPublicRoute = options?.public;
 
   return applyDecorators(
-    SetMetadata('isPublic', isPublic),
     ProjectPermissions(projectPermissions),
-    UseGuards(ProjectPermissionGuard),
+    UseGuards(AuthGuard({ public: isPublicRoute }), ProjectPermissionGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
   );
@@ -56,14 +55,13 @@ export function AuthProject(
 
 export function AuthDossier(
   dossierPermissions: DossierPermissionType[] = [],
-  options?: { public?: boolean },
+  options?: Partial<{ public: boolean }>,
 ): MethodDecorator {
-  const isPublic = options?.public ?? false;
+  const isPublicRoute = options?.public;
 
   return applyDecorators(
-    SetMetadata('isPublic', isPublic),
     DossierPermissions(dossierPermissions),
-    UseGuards(DossierPermissionGuard),
+    UseGuards(AuthGuard({ public: isPublicRoute }), DossierPermissionGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
   );

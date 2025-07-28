@@ -4,8 +4,8 @@ import { TranslationMemoryController } from "./translation-memory.controller";
 
 @Module({
     imports: [],
-    exports: [],
+    exports: [TranslationMemoryService],
     controllers: [TranslationMemoryController],
     providers: [TranslationMemoryService]
 })
-export class TranslationMemoryModule {}
+export class TranslationMemoryModule { }

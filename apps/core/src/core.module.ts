@@ -23,6 +23,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { CleanUpService } from './modules/project/services/clean-up.service';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { TranslationMemoryModule } from './modules/translation-memory/translation-memory.module';
+import { DossierModule } from './modules/dossier/dossier.module';
 
 const applications = [
   HealthModule,
@@ -31,7 +32,8 @@ const applications = [
   UserGlossaryModule,
   SettingModule,
   AIModelModule,
-  TranslationMemoryModule
+  TranslationMemoryModule,
+  DossierModule
 ];
 
 @Module({

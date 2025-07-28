@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsArray, IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength } from "class-validator";
+import { IsArray, IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength, ValidateNested } from "class-validator";
 import { Field_directory, Tone, Formality } from "libs/utils/enum";
+import { Type } from "class-transformer";
+import { MemberDossierDto } from "./member-dossier.dto";
 
 export class CreateDossierDto {
     @ApiProperty({
@@ -98,29 +100,17 @@ export class CreateDossierDto {
     tm_ids?: number[];
 
     @ApiPropertyOptional({
-        description: 'List of user IDs with viewer permission',
-        example: [2, 3]
+        description: 'List of members with roles',
+        type: [MemberDossierDto],
+        example: [
+            { user_id: 2, dossier_role_id: 1 },
+            { user_id: 3, dossier_role_id: 2 },
+            { user_id: 1, dossier_role_id: 3 },
+        ]
     })
     @IsOptional()
-    @IsArray({ message: 'Viewers must be an array of user IDs' })
-    @IsNumber({}, { each: true, message: 'Each viewer user ID must be a number' })
-    viewers?: number[];
-
-    @ApiPropertyOptional({
-        description: 'List of user IDs with editor permission',
-        example: [4, 5]
-    })
-    @IsOptional()
-    @IsArray({ message: 'Editors must be an array of user IDs' })
-    @IsNumber({}, { each: true, message: 'Each editor user ID must be a number' })
-    editors?: number[];
-
-    @ApiPropertyOptional({
-        description: 'List of user IDs with manager permission',
-        example: [1]
-    })
-    @IsOptional()
-    @IsArray({ message: 'Managers must be an array of user IDs' })
-    @IsNumber({}, { each: true, message: 'Each manager user ID must be a number' })
-    managers?: number[];
+    @IsArray({ message: 'Members must be an array' })
+    @ValidateNested({ each: true })
+    @Type(() => MemberDossierDto)
+    members?: MemberDossierDto[];
 }

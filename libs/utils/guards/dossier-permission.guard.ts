@@ -28,8 +28,8 @@ export class DossierPermissionGuard implements CanActivate {
 
         const request = context.switchToHttp().getRequest();
         const user = request.user;
-        const dossier_id = +request.params.dossier_id || +request.body.dossier_id;
-
+        const dossier_id = +request.params.dossier_id || +request.body.dossier_id || +request.params.id || +request.body.id;
+        console.log('user:', user, 'dossier_id:', dossier_id);
         if (!user || !dossier_id) {
             throw new ForbiddenException('Missing user or dossier context');
         }

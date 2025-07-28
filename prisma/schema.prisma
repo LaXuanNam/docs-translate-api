@@ -246,8 +246,7 @@ model DossierPermission {
   dossier_permission_id Int                   @id @default(autoincrement())
   dossier_type          DossierPermissionType @default(READ_DOSSIER)
 
-  project_role_permission DossierPermissionType[]
-  DossierRolePermission   DossierRolePermission[]
+  DossierRolePermission DossierRolePermission[]
 }
 
 model SystemRolePermission {

@@ -4,8 +4,8 @@ import { UserGlossaryService } from "./user-glossary.service";
 
 @Module({
     imports: [],
-    exports: [],
+    exports: [UserGlossaryService],
     controllers: [UserGlossaryController],
     providers: [UserGlossaryService]
 })
-export class UserGlossaryModule {}
+export class UserGlossaryModule { }

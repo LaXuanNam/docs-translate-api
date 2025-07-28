@@ -13,7 +13,7 @@ import { assignPaging, returnPaging } from "libs/utils/helpers";
 
 @Injectable()
 export class TranslationMemoryService {
-    constructor(private readonly prismaService: PrismaService) {}
+    constructor(private readonly prismaService: PrismaService) { }
 
     async getAll(query: getAllTranslationMemoryDto) {
         const pagingParams = assignPaging(query);
@@ -74,8 +74,8 @@ export class TranslationMemoryService {
                 const projects = Array.from(
                     new Map(
                         tm.entries
-                        .filter((entry) => entry.project !== null)
-                        .map((entry) => [entry.project?.project_id, entry.project])
+                            .filter((entry) => entry.project !== null)
+                            .map((entry) => [entry.project?.project_id, entry.project])
                     ).values()
                 );
                 const createdBy = await this.prismaService.user.findFirst({
@@ -163,8 +163,8 @@ export class TranslationMemoryService {
         const projects = Array.from(
             new Map(
                 translationMemory.entries
-                .filter((entry) => entry.project !== null)
-                .map((entry) => [entry.project?.project_id, entry.project])
+                    .filter((entry) => entry.project !== null)
+                    .map((entry) => [entry.project?.project_id, entry.project])
             ).values()
         );
         const createdBy = await this.prismaService.user.findFirst({
@@ -183,7 +183,7 @@ export class TranslationMemoryService {
                 ...whereCondition
             },
         });
-        
+
         const data = {
             ...translationMemory,
             entryCount,
@@ -291,9 +291,9 @@ export class TranslationMemoryService {
             });
             if (!targetLang) {
                 throw new ApiException(
-                'Target language not found',
-                HttpStatus.BAD_REQUEST,
-                ErrorCode.INVALID_INPUT,
+                    'Target language not found',
+                    HttpStatus.BAD_REQUEST,
+                    ErrorCode.INVALID_INPUT,
                 );
             }
             targetLangId = targetLang.language_id;
@@ -362,7 +362,7 @@ export class TranslationMemoryService {
             )
         }
     }
-    
+
     async create_TMEntry(translationMemoryId: number, dto: CreateTranslationMemoryEntryDto) {
         try {
             const newTMEntry = await this.prismaService.translationMemoryEntry.create({

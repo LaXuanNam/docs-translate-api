@@ -1,5 +1,5 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
-// import { StatusLogAction } from '@prisma/client';
+import { StatusLogAction } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import { hideImportantInformation } from '../util';
@@ -33,14 +33,14 @@ export class LogActionMiddleware implements NestMiddleware {
         timeCall: Date.now() - now,
         status:
           res.statusCode === 200
-        //     ? StatusLogAction.ACTIVE
-        //     : StatusLogAction.INACTIVE,
-        // data: JSON.stringify(data),
+            ? StatusLogAction.ACTIVE
+            : StatusLogAction.INACTIVE,
+        data: JSON.stringify(data),
       } as any;
 
-      // this.prismaService.logAction
-      //   .create({ data: log })
-      //   .catch((err) => this.logger.error('Failed to log action:', err));
+      this.prismaService.logAction
+        .create({ data: log })
+        .catch((err) => this.logger.error('Failed to log action:', err));
 
       return originalSend(data);
     };

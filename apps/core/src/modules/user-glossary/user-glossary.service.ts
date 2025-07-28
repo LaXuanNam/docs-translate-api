@@ -165,19 +165,19 @@ export class UserGlossaryService {
             )
         }
         try {
-            const updatedUserGlossary = true// = await this.prismaService.userGlossary.update({
-            //     where: {
-            //         glossary_id: glossaryId
-            //     },
-            //     data: {
-            //         original_term: dto.original_term ?? existUserGlossary.original_term,
-            //         translated_term: dto.translated_term ?? existUserGlossary.translated_term,
-            //         source_lang_id: dto.source_lang_id ?? existUserGlossary.source_lang_id,
-            //         target_lang_id: dto.target_lang_id ?? existUserGlossary.target_lang_id,
-            //         category: dto.category ?? existUserGlossary.category,
-            //         description: dto.description ?? existUserGlossary.translated_term
-            //     }
-            // })
+            const updatedUserGlossary = await this.prismaService.userGlossary.update({
+                where: {
+                    glossary_id: glossaryId
+                },
+                data: {
+                    original_term: dto.original_term ?? existUserGlossary.original_term,
+                    translated_term: dto.translated_term ?? existUserGlossary.translated_term,
+                    source_lang_id: dto.source_lang_id ?? existUserGlossary.source_lang_id,
+                    target_lang_id: dto.target_lang_id ?? existUserGlossary.target_lang_id,
+                    category: dto.category ?? existUserGlossary.category,
+                    description: dto.description ?? existUserGlossary.translated_term
+                }
+            })
             return updatedUserGlossary;
         } catch (error) {
             throw new ApiException(
