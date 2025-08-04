@@ -1,106 +1,74 @@
-# version: '3.8'
-# services:
-#   core:
-#     container_name: weather-core
-#     build:
-#       context: .
-#       dockerfile: ./apps/core/Dockerfile
-#     env_file:
-#       - ./apps/core/.env
-#     ports:
-#       - '3000:3000'
-#     volumes:
-#       - .:/usr/src/app
-#       - /usr/src/app/node_modules
-#     command: 'yarn start:core:prod'
-#     restart: unless-stopped
-#   scheduler:
-#     container_name: weather-scheduler
-#     build:
-#       context: .
-#       dockerfile: ./apps/scheduler/Dockerfile
-#     env_file:
-#       - ./apps/scheduler/.env
-#     ports:
-#       - '3001:3001'
-#     volumes:
-#       - .:/usr/src/app
-#       - /usr/src/app/node_modules
-#     command: 'yarn start:scheduler:prod'
-#     restart: unless-stopped
-#   bot:
-#     container_name: weather-bot
-#     build:
-#       context: .
-#       dockerfile: ./apps/bot/Dockerfile
-#     env_file:
-#       - ./apps/bot/.env
-#     ports:
-#       - '3002:3002'
-#     volumes:
-#       - .:/usr/src/app
-#       - /usr/src/app/node_modules
-#     command: 'yarn start:bot:prod'
-#     restart: unless-stopped
-#   db:
-#     image: postgres
-#     environment:
-#       - POSTGRES_USER=postgres
-#       - POSTGRES_PASSWORD=postgress
-#       - POSTGRES_DB=weather-miners-core
-#     ports:
-#       - '5434:5432'
-#     volumes:
-#       - pgdata:/var/lib/postgresql/data
-# volumes:
-#   pgdata:
-
 version: "3.8"
-
 services:
-  be_app:
-    image: be-app:latest
-    container_name: be_app
+  core:
+    container_name: docs-translate-core-dev
+    build:
+      context: .
+      target: development
+      args:
+        APP_SERVICE: core
     env_file:
-      - .env
-    ports:
-      - "3001:3001"
-    networks:
-      - be-app-network
-    depends_on:
-      - postgres
-      - redis
-
-  postgres:
-    image: postgres:latest
-    container_name: app_postgres
-    environment:
-      POSTGRES_DB: app
-      POSTGRES_USER: myuser
-      POSTGRES_PASSWORD: mypassword
-    ports:
-      - "5432:5432"
+     - .env
+     - ./apps/core/.env
+    command: yarn start:core:dev
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+     - .:/app
+     - /app/node_modules
+    ports:
+     - '3000:3000'
     networks:
-      - be-app-network
+     - docs-translate-network
+    depends_on:
+     - db
+     - redis
+  db:
+    image: postgres:15-alpine
+    container_name: docs-translate-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    ports:
+     - '5435:5432'
+    volumes:
+     - postgres_dev_data:/var/lib/postgresql/data
+    networks:
+     - docs-translate-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 
   redis:
-    image: redis:latest
-    container_name: app_redis
+    image: redis:7-alpine
+    container_name: docs-translate-redis-dev
+    restart: unless-stopped
     environment:
-      - REDIS_PASSWORD=myredispassword
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
     ports:
-      - "6379:6379"
-    command: ["redis-server", "--requirepass", "myredispassword"]
+      - '6379:6379'
     volumes:
-      - redis_data:/data
+      - redis_dev_data:/data
     networks:
-      - be-app-network
-volumes:
-  postgres_data:
-  redis_data:
+      - docs-translate-network
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a ${REDIS_PASSWORD} ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
+volumes:
+  postgres_dev_data:
+    driver: local
+  redis_dev_data:
+    driver: local
 networks:
-  be-app-network:
-    external: true
+  docs-translate-network:
+    driver: bridge
