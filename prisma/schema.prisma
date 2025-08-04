@@ -298,11 +298,11 @@ model User {
   edited_file_translation_results   FileTranslationResult[]  @relation("EditedByFileTranslationResults")
   translation_text_requests         TranslationTextRequest[]
   created_glossaries                UserGlossary[]           @relation("CreatedGlossaries")
+  created_glossary_entries        UserGlossaryEntry[]        @relation("CreatedGlossaryEntries")
   created_translation_memories      TranslationMemory[]      @relation("CreatedTranslationMemories")
   created_dossiers                  Dossier[]                @relation("CreatedDossiers")
   created_ai_models                 AIModel[]                @relation("CreatedAIModels")
   DossierMember                     DossierMember[]
-  userGlossaryEntry                 UserGlossaryEntry[]      @relation("CreatedGlossaryEntry")
 }
 
 // Lưu dự án dịch thuật
@@ -345,8 +345,8 @@ model Language {
   language_id   Int          @id @default(autoincrement())
   language_code LanguageCode @unique
 
-  glossaryEntry_src          UserGlossaryEntry[]      @relation("GlossarySourceLang")
-  glossaryEntry_tgt          UserGlossaryEntry[]      @relation("GlossaryTargetLang")
+  glossaries_src             UserGlossaryEntry[]      @relation("GlossarySourceLang")
+  glossaries_tgt             UserGlossaryEntry[]      @relation("GlossaryTargetLang")
   tm_src                     TranslationMemory[]      @relation("TranslationMemorySourceLang")
   tm_tgt                     TranslationMemory[]      @relation("TranslationMemoryTargetLang")
   dossiers_src               Dossier[]                @relation("DossierSourceLang")
@@ -469,23 +469,24 @@ model UserGlossary {
   creator                  User                    @relation("CreatedGlossaries", fields: [created_by], references: [user_id])
   file_translation_results FileTranslationResult[]
   dossier_glossaries       DossierGlossary[]
-  user_glossaries_entries  UserGlossaryEntry[]     @relation("BelongToGlossaries")
+  user_glossaries_entries  UserGlossaryEntry[]
 }
-
+ 
 model UserGlossaryEntry {
-  entry_id        Int       @id @default(autoincrement())
+  entry_id        Int      @id @default(autoincrement())
   glossary_id     Int
   created_by      Int
   original_term   String
   translated_term String
   source_lang_id  Int
   target_lang_id  Int
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
+  description     String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
   deleted_at      DateTime?
-
-  creator     User         @relation("CreatedGlossaryEntry", fields: [created_by], references: [user_id])
-  Glossary    UserGlossary @relation("BelongToGlossaries", fields: [glossary_id], references: [glossary_id])
+ 
+  creator     User         @relation("CreatedGlossaryEntries", fields: [created_by], references: [user_id])
+  glossary    UserGlossary @relation(fields: [glossary_id], references: [glossary_id])
   source_lang Language     @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])
   target_lang Language     @relation("GlossaryTargetLang", fields: [target_lang_id], references: [language_id])
 }

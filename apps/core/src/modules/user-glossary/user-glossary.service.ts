@@ -2,11 +2,11 @@ import { HttpStatus, Injectable } from "@nestjs/common";
 import { PrismaService } from "libs/modules/prisma/prisma.service";
 import { ErrorCode, ItemMessage } from "libs/utils/enum";
 import { ApiException } from "libs/utils/exception";
-import { CreateUserGlossaryDto } from "./dto/create-user-glossary.dto";
+import { CreateUserGlossaryDto } from "./dto/glossary/create-user-glossary.dto";
 import { ContextProvider } from "libs/utils/providers/context.provider";
 import { User } from "@prisma/client";
-import { UpdateUserGlossaryDto } from "./dto/update-user-glossary.dto";
-import { GetAllUserGlossaryDto } from "./dto/getAll-user-glossary.dto";
+import { UpdateUserGlossaryDto } from "./dto/glossary/update-user-glossary.dto";
+import { GetAllUserGlossaryDto } from "./dto/glossary/getAll-user-glossary.dto";
 import { assignPaging, returnPaging } from "libs/utils/helpers";
 
 @Injectable()
@@ -36,10 +36,10 @@ export class UserGlossaryService {
                 whereCondition.category = pagingParams.category;
             }
             if (pagingParams.search) {
-                whereCondition.OR = [
-                    { original_term: { startsWith: pagingParams.search, mode: 'insensitive' } },
-                    { translated_term: { startsWith: pagingParams.search, mode: 'insensitive' } },
-                ];
+                whereCondition.glossary_name = {
+                    startsWith: pagingParams.search,
+                    mode: 'insensitive'
+                }
             }
             whereCondition.deleted_at = pagingParams.isDeleted ? { not: null } : null;
 
@@ -61,7 +61,6 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
-
     }
 
     async getOne(glossaryId: number) {
@@ -85,40 +84,13 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
-        const existSourceLanguage = await this.prismaService.language.findFirst({
-            where: {
-                language_id: dto.source_lang_id,
-            }
-        })
-        if (!existSourceLanguage) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
-        const existTargetLanguage = await this.prismaService.language.findFirst({
-            where: {
-                language_id: dto.target_lang_id,
-            }
-        })
-        if (!existTargetLanguage) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
         try {
             const newUserGlossary = await this.prismaService.userGlossary.create({
                 data: {
                     created_by: user.user_id,
-                    original_term: dto.original_term,
-                    translated_term: dto.translated_term,
-                    source_lang_id: dto.source_lang_id,
-                    target_lang_id: dto.target_lang_id,
+                    glossary_name: dto.glossary_name,
+                    description: dto.description ?? null,
                     category: dto.category,
-                    description: dto.description ?? null
                 }
             })
             return newUserGlossary;
@@ -132,56 +104,22 @@ export class UserGlossaryService {
     }
 
     async update(glossaryId: number, dto: UpdateUserGlossaryDto) {
-        const existUserGlossary = await this.findByGlossaryId(glossaryId);
-        if (!existUserGlossary) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
-        const existSourceLanguage = await this.prismaService.language.findFirst({
-            where: {
-                language_id: dto.source_lang_id,
-            }
-        })
-        if (!existSourceLanguage) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
-        const existTargetLanguage = await this.prismaService.language.findFirst({
-            where: {
-                language_id: dto.target_lang_id,
-            }
-        })
-        if (!existTargetLanguage) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
+        const existUserGlossary = await this.getOne(glossaryId);
         try {
             const updatedUserGlossary = await this.prismaService.userGlossary.update({
                 where: {
                     glossary_id: glossaryId
                 },
                 data: {
-                    original_term: dto.original_term ?? existUserGlossary.original_term,
-                    translated_term: dto.translated_term ?? existUserGlossary.translated_term,
-                    source_lang_id: dto.source_lang_id ?? existUserGlossary.source_lang_id,
-                    target_lang_id: dto.target_lang_id ?? existUserGlossary.target_lang_id,
+                    glossary_name: dto.glossary_name ?? existUserGlossary.glossary_name,
+                    description: dto.description ?? existUserGlossary.description,
                     category: dto.category ?? existUserGlossary.category,
-                    description: dto.description ?? existUserGlossary.translated_term
                 }
             })
             return updatedUserGlossary;
         } catch (error) {
             throw new ApiException(
-                ItemMessage.FAIL_UPDATE,
+                `${ItemMessage.FAIL_UPDATE}: ${error.message}`,
                 HttpStatus.BAD_REQUEST,
                 ErrorCode.INVALID_INPUT
             )
@@ -189,33 +127,35 @@ export class UserGlossaryService {
     }
 
     async deleteItem(glossaryId: number) {
-        const existUserGlossary = await this.findByGlossaryId(glossaryId);
-        if (!existUserGlossary) {
-            throw new ApiException(
-                ItemMessage.NOT_FOUND,
-                HttpStatus.NOT_FOUND,
-                ErrorCode.INVALID_INPUT
-            )
-        }
+        const existUserGlossary = await this.getOne(glossaryId);
 
         try {
             const deletedUserGlossary = await this.prismaService.userGlossary.update({
                 where: {
-                    glossary_id: glossaryId,
-                    deleted_at: null
+                    glossary_id: glossaryId
+                },
+                data: {
+                    deleted_at: new Date()
+                }
+            });
+            const deletedEntryOfGlossary = await this.prismaService.userGlossaryEntry.updateMany({
+                where: {
+                    glossary_id: glossaryId
                 },
                 data: {
                     deleted_at: new Date()
                 }
             })
-            return deletedUserGlossary;
+            return {
+                ...deletedUserGlossary,
+                deletedEntryOfGlossary
+            };
         } catch (error) {
             throw new ApiException(
-                ItemMessage.FAIL_DELETE,
+                `${ItemMessage.FAIL_DELETE}: ${error.message}`,
                 HttpStatus.BAD_REQUEST,
                 ErrorCode.INVALID_INPUT
             )
         }
-
     }
 }

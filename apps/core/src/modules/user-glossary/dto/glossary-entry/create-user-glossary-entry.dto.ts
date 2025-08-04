@@ -1,8 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsNotEmpty, IsOptional, IsPositive, IsString, MaxLength, MinLength } from "class-validator";
-import { Field_directory } from "libs/utils/enum";
+import { IsEnum, IsNotEmpty, IsOptional, IsPositive, IsString, MaxLength, MinLength } from "class-validator";
+import { Field_directory, LanguageCode } from "libs/utils/enum";
 
-export class CreateUserGlossaryDto {
+export class CreateUserGlossaryEntryDto {
   @ApiProperty({
     description: 'Terminology needs to be translated',
     example: 'Machine Learning',
@@ -20,20 +20,20 @@ export class CreateUserGlossaryDto {
   translated_term: string;
 
   @ApiProperty({
-    description: 'ID of the source language',
-    example: '1',
+    description: 'Code of the source language',
+    example: 'en',
   })
-  @IsPositive()
+  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
   @IsNotEmpty()
-  source_lang_id: number;
+  source_lang: LanguageCode;
 
   @ApiProperty({
-    description: 'ID of the target language',
-    example: '2',
+    description: 'Code of the target language',
+    example: 'vi',
   })
-  @IsPositive()
+  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
   @IsNotEmpty()
-  target_lang_id: number;
+  target_lang: LanguageCode;
 
   @ApiProperty({
     description:
@@ -49,9 +49,10 @@ export class CreateUserGlossaryDto {
   @ApiProperty({
     description:
       'Category of the term',
-    example: 'Engineering',
+    example: 'ENGINERRING',
   })
-  @IsString()
   @IsNotEmpty()
+  @IsEnum(Field_directory, 
+    { message: 'Category must be one of these "ENGINEERING", "LEGAL", "HEALTHCARE", "BUSINESS", "MARKETING", "FINANCE", "EDUCATION"' })
   category: Field_directory
 }

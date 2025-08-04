@@ -8,6 +8,7 @@ import { UpdateTranslationMemoryDto } from "./dto/update-TM.dto";
 import { UpdateTranslationMemoryEntryDto } from "./dto/update-TM-entry.dto";
 import { getAllTranslationMemoryDto } from "./dto/getAll-TM.dto";
 import { PermissionTypeOfSystem } from "libs/utils/enum";
+import { TranslationMemoryEntryService } from "./translation-memory-entry.service";
 
 @CoreControllers({
     path: 'translation-memory',
@@ -15,7 +16,10 @@ import { PermissionTypeOfSystem } from "libs/utils/enum";
     tag: 'Translation Memory'
 })
 export class TranslationMemoryController {
-    constructor(private readonly translationMemoryService: TranslationMemoryService) {}
+    constructor(
+        private readonly translationMemoryService: TranslationMemoryService,
+        private readonly translationMemoryEntryService: TranslationMemoryEntryService,
+    ) {}
 
     @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
     @Get()
@@ -70,7 +74,7 @@ export class TranslationMemoryController {
     async getOne_TMEntry(
         @Param('translationId', ParseIntPipe) translationId: number
     ) {
-        return await this.translationMemoryService.getOne_TMEntry(translationId);
+        return await this.translationMemoryEntryService.getOne_TMEntry(translationId);
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
@@ -80,7 +84,7 @@ export class TranslationMemoryController {
         @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
         @Body() dto: CreateTranslationMemoryEntryDto
     ) {
-        return await this.translationMemoryService.create_TMEntry(translationMemoryId, dto);
+        return await this.translationMemoryEntryService.create_TMEntry(translationMemoryId, dto);
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
@@ -90,7 +94,7 @@ export class TranslationMemoryController {
         @Param('translationId', ParseIntPipe) translationId: number,
         @Body() dto: UpdateTranslationMemoryEntryDto
     ) {
-        return await this.translationMemoryService.update_TMEntry(translationId, dto);
+        return await this.translationMemoryEntryService.update_TMEntry(translationId, dto);
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
@@ -99,6 +103,34 @@ export class TranslationMemoryController {
     async delete_TMEntry(
         @Param('translationId', ParseIntPipe) translationId: number
     ) {
-        return await this.translationMemoryService.delete_TMEntry(translationId);
+        return await this.translationMemoryEntryService.delete_TMEntry(translationId);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Post('presigned-url')
+    @HttpCode(HttpStatus.OK)
+    async getPresignedUrl(
+        @Body() body: { filename: string; ext: string }
+    ) {
+        return await this.translationMemoryEntryService.getPresignedUrl(body);
+    }
+
+    @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    @Post(':translationMemoryId/import-translation')
+    @HttpCode(HttpStatus.OK)
+    async importTranslation(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+        @Body('s3Key') s3Key: string,
+    ) {
+        return this.translationMemoryEntryService.importFromS3(translationMemoryId, s3Key);
+    }
+
+    @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
+    @Get(':translationMemoryId/export-translation')
+    @HttpCode(HttpStatus.OK)
+    async exportTranslation(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+    ) {
+        return this.translationMemoryEntryService.exportToS3(translationMemoryId);
     }
 }

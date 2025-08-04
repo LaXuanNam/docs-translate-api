@@ -1,4 +1,4 @@
-import { IsInt, Min, IsOptional, IsString, IsEnum, IsJSON, MaxLength } from 'class-validator';
+import { IsInt, Min, IsOptional, IsString, IsEnum } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export class DefaultPaginationDto {
@@ -15,7 +15,7 @@ export class DefaultPaginationDto {
   pageSize?: number;
 
   @IsOptional()
-  @IsEnum(['id', 'name', 'created_at', 'updated_at'], { message: 'Sort key must be "id", "name", "created_at" or "updated_at"' })
+  @IsString()
   sortKey?: string;
 
   @IsOptional()
