@@ -34,44 +34,44 @@ datasource db {
 //   @@map("users")
 // }
 
-// enum ValueType {
-//   NUMBER
-//   STRING
-//   Boolean
-// }
+enum ValueType {
+  NUMBER
+  STRING
+  Boolean
+}
 
-// model Config {
-//   key       String    @id @db.String(255)
-//   valueType ValueType
-//   value     String    @db.Text
-//   createdAt DateTime  @default(now())
-//   updatedAt DateTime  @updatedAt
+model Config {
+  key       String    @id @db.VarChar(255)
+  valueType ValueType
+  value     String    @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-//   @@map("configs")
-// }
+  @@map("configs")
+}
 
-// enum StatusLogAction {
-//   INACTIVE
-//   ACTIVE
-// }
+enum StatusLogAction {
+  INACTIVE
+  ACTIVE
+}
 
-// model LogAction {
-//   id        BigInt          @id @default(autoincrement())
-//   url       String          @db.Text
-//   method    String          @db.String(10)
-//   body      String          @db.Text
-//   ip        String          @db.String(45)
-//   query     String          @db.Text
-//   now       DateTime        @default(now())
-//   data      String          @db.Text
-//   timeCall  Int
-//   status    StatusLogAction
-//   userId    BigInt?
-//   createdAt DateTime        @default(now())
-//   updatedAt DateTime        @updatedAt
+model LogAction {
+  id        BigInt          @id @default(autoincrement())
+  url       String          @db.Text
+  method    String          @db.VarChar(10)
+  body      String          @db.Text
+  ip        String          @db.VarChar(45)
+  query     String          @db.Text
+  now       DateTime        @default(now())
+  data      String          @db.Text
+  timeCall  Int
+  status    StatusLogAction
+  userId    BigInt?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 
-//   @@map("log_actions")
-// }
+  @@map("log_actions")
+}
 
 enum Status_user {
   ACTIVE
@@ -298,7 +298,7 @@ model User {
   edited_file_translation_results   FileTranslationResult[]  @relation("EditedByFileTranslationResults")
   translation_text_requests         TranslationTextRequest[]
   created_glossaries                UserGlossary[]           @relation("CreatedGlossaries")
-  created_glossary_entries        UserGlossaryEntry[]        @relation("CreatedGlossaryEntries")
+  created_glossary_entries          UserGlossaryEntry[]      @relation("CreatedGlossaryEntries")
   created_translation_memories      TranslationMemory[]      @relation("CreatedTranslationMemories")
   created_dossiers                  Dossier[]                @relation("CreatedDossiers")
   created_ai_models                 AIModel[]                @relation("CreatedAIModels")
@@ -471,9 +471,9 @@ model UserGlossary {
   dossier_glossaries       DossierGlossary[]
   user_glossaries_entries  UserGlossaryEntry[]
 }
- 
+
 model UserGlossaryEntry {
-  entry_id        Int      @id @default(autoincrement())
+  entry_id        Int       @id @default(autoincrement())
   glossary_id     Int
   created_by      Int
   original_term   String
@@ -481,10 +481,10 @@ model UserGlossaryEntry {
   source_lang_id  Int
   target_lang_id  Int
   description     String?
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
   deleted_at      DateTime?
- 
+
   creator     User         @relation("CreatedGlossaryEntries", fields: [created_by], references: [user_id])
   glossary    UserGlossary @relation(fields: [glossary_id], references: [glossary_id])
   source_lang Language     @relation("GlossarySourceLang", fields: [source_lang_id], references: [language_id])

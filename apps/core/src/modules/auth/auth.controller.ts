@@ -58,7 +58,7 @@ export class AuthController {
 
     const redirectUrl = `https://login.microsoftonline.com/${process.env.MICROSOFT_AZURE_TENANT_ID}/oauth2/v2.0/authorize?${params.toString()}`;
 
-    return res.redirect(redirectUrl);
+    return res.json({ data: { authUrl: redirectUrl } })
   }
 
   @Get('microsoft/redirect')
