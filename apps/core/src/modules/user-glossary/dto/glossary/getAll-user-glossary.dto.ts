@@ -4,7 +4,7 @@ import { DefaultPaginationDto } from "libs/utils/pagination/pagination.dto";
 
 export class GetAllUserGlossaryDto extends DefaultPaginationDto {
   @IsOptional()
-  @IsEnum(Field_directory, 
+  @IsEnum(Field_directory,
     { message: 'Category must be one of these "ENGINEERING", "LEGAL", "HEALTHCARE", "BUSINESS", "MARKETING", "FINANCE", "EDUCATION"' })
   category?: Field_directory;
 

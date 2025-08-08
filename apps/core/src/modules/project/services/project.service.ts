@@ -10,6 +10,8 @@ import { MemberProjectDto } from '../dto/member-project.dto';
 import { ApiException } from 'libs/utils/exception';
 import { ErrorCode, Status_file, Status_text } from 'libs/utils/enum';
 import { CreateProjectDto } from '../dto/create-project.dto';
+import { getAllProjectDto } from '../dto/get-all-project.dto';
+import { assignPaging } from 'libs/utils/helpers';
 
 @Injectable()
 export class ProjectService {
@@ -19,18 +21,36 @@ export class ProjectService {
     private readonly fileTranslationService: FileTranslationService,
   ) { }
 
-  async findAll() {
+  async findAll(query: getAllProjectDto) {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
+    const pagingParams = assignPaging(query);
+    const orderObject = {
+      [pagingParams.sortKey || 'project_id']: pagingParams.sortOrder || 'asc',
+    };
+
+    const where: any = {
+      deleted_at: null,
+      OR: [
+        { created_by: user_id },
+        { project_members: { some: { user_id } } },
+      ],
+    };
+
+    if (pagingParams.search) {
+      where.AND = [
+        {
+          OR: [
+            { project_name: { contains: pagingParams.search } },
+          ],
+        },
+      ];
+    }
     const projects = await this.prismaService.project.findMany({
-      where: {
-        deleted_at: null,
-        project_members: {
-          some: {
-            user_id: user_id
-          }
-        }
-      },
+      where,
+      orderBy: orderObject,
+      skip: pagingParams.skip,
+      take: pagingParams.take,
       include: {
         creator: {
           select: { user_id: true, name: true, email: true }

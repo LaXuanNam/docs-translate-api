@@ -58,7 +58,7 @@ export class AuthController {
 
     const redirectUrl = `https://login.microsoftonline.com/${process.env.MICROSOFT_AZURE_TENANT_ID}/oauth2/v2.0/authorize?${params.toString()}`;
 
-    return res.json({ data: { authUrl: redirectUrl } })
+    return res.redirect(redirectUrl);
   }
 
   @Get('microsoft/redirect')
@@ -66,7 +66,7 @@ export class AuthController {
     try {
       const loginResult = await this.authService.loginMicrosoft(code);
 
-      const frontendRedirectUri = process.env.FRONTEND_REDIRECT_URI || 'http://localhost:3001/auth';
+      const frontendRedirectUri = process.env.FRONTEND_REDIRECT_URI || 'http://localhost:3000/dashboard';
       const redirectUrl = `${frontendRedirectUri}?access_token=${loginResult.accessToken}&refresh_token=${loginResult.refreshToken}`;
       return res.redirect(redirectUrl);
     } catch (err) {

@@ -20,7 +20,7 @@ import { Auth } from 'libs/utils';
 })
 @Controller('dashboard')
 export class DashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(private readonly dashboardService: DashboardService) { }
 
   @Auth()
   @Get('translated-file/total')

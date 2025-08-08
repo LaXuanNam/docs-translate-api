@@ -1,6 +1,4 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { CreateTextTranslationDto } from './dto/create-text-translation.dto';
-import { UpdateTextTranslationDto } from './dto/update-text-translation.dto';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import axios from 'axios';
 import { ApiException } from 'libs/utils/exception';
@@ -8,11 +6,15 @@ import { ErrorCode, Status_text } from 'libs/utils/enum';
 import { UserDto } from '../users/dto/user.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { TextTranslationDto } from './dto/text-translation.dto';
+import { Response } from 'express';
+import { Document, Packer, Paragraph, TextRun } from 'docx';
+import { CoreConfigService } from '../config/core-config.service';
 
 @Injectable()
 export class TextTranslationService {
   constructor(
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    private readonly configService: CoreConfigService
   ) { }
 
   async translationText(body: TextTranslationDto) {
@@ -39,7 +41,7 @@ export class TextTranslationService {
     form.append('custom_prompt', body.prompt_text);
 
     const aiRes = await axios.post(
-      'http://172.16.17.13:5000/translate/preview',
+      `${this.configService.api.apiBaseUrlAiText}/translate/preview`,
       form,
       {
         headers: form.getHeaders(),
@@ -135,6 +137,7 @@ export class TextTranslationService {
 
     return translationTextHistory.map((item) => {
       return {
+        text_request_id: item.text_request_id,
         req_id: item.req_id,
         source_lang: item.source_lang.language_code,
         target_lang: item.target_lang.language_code,
@@ -166,5 +169,29 @@ export class TextTranslationService {
         deleted_at: new Date()
       }
     });
+  }
+
+  async exportDocx(text: string, res: Response) {
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: text || '',
+                  size: 28,
+                }),
+              ],
+            }),
+          ],
+        },
+      ],
+    });
+    const buffer = await Packer.toBuffer(doc);
+    const fileName = `translation_${Date.now()}.docx`;
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.send(buffer);
   }
 }

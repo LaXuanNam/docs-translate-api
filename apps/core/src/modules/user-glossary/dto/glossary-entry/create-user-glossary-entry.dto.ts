@@ -23,7 +23,7 @@ export class CreateUserGlossaryEntryDto {
     description: 'Code of the source language',
     example: 'en',
   })
-  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
+  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'" })
   @IsNotEmpty()
   source_lang: LanguageCode;
 
@@ -31,7 +31,7 @@ export class CreateUserGlossaryEntryDto {
     description: 'Code of the target language',
     example: 'vi',
   })
-  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
+  @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'" })
   @IsNotEmpty()
   target_lang: LanguageCode;
 
@@ -52,7 +52,7 @@ export class CreateUserGlossaryEntryDto {
     example: 'ENGINERRING',
   })
   @IsNotEmpty()
-  @IsEnum(Field_directory, 
+  @IsEnum(Field_directory,
     { message: 'Category must be one of these "ENGINEERING", "LEGAL", "HEALTHCARE", "BUSINESS", "MARKETING", "FINANCE", "EDUCATION"' })
   category: Field_directory
 }

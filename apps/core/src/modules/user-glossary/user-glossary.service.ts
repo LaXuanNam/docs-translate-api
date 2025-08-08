@@ -61,6 +61,7 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
+
     }
 
     async getOne(glossaryId: number) {
@@ -157,5 +158,6 @@ export class UserGlossaryService {
                 ErrorCode.INVALID_INPUT
             )
         }
+
     }
 }

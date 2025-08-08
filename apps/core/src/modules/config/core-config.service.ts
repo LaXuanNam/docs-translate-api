@@ -28,4 +28,9 @@ export class CoreConfigService extends ConfigService {
   database = {
     url: this.getOrThrow('DATABASE_URL'),
   };
+
+  api = {
+    apiBaseUrlAiText: this.getOrThrow('API_BASE_URL_AI_TEXT'),
+    apiBaseUrlAiFile: this.getOrThrow('API_BASE_URL_AI_FILE'),
+  };
 }
