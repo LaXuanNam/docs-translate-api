@@ -1,0 +1,92 @@
+name: translate-tool
+services:
+  core:
+    image: ${CI_REGISTRY_IMAGE}/core:latest
+    container_name: core
+    env_file:
+      - .env
+      - ./apps/core/.env
+    ports:
+      - '3004:3000'
+    networks:
+      - translate-tool-network
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  migrate:
+    image: ${CI_REGISTRY_IMAGE}/core:latest
+    profiles:
+      - migrate
+    env_file:
+      - .env
+      - ./apps/core/.env
+    depends_on:
+      - db
+    networks:
+      - translate-tool-network
+    command: sh -c "npx prisma migrate deploy && npx prisma generate"
+
+  bot:
+    image: ${CI_REGISTRY_IMAGE}/bot:latest
+    container_name: bot
+    env_file:
+      - .env
+      - ./apps/bot/.env
+    ports:
+      - '3005:3000'
+    networks:
+      - translate-tool-network
+    depends_on:
+      - core
+    restart: unless-stopped
+
+  scheduler:
+    image: ${CI_REGISTRY_IMAGE}/scheduler:latest
+    container_name: scheduler
+    env_file:
+      - .env
+      - ./apps/scheduler/.env
+    ports:
+      - '3006:3000'
+    networks:
+      - translate-tool-network
+    depends_on:
+      - core
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    container_name: db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - '5436:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - translate-tool-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: "redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}"
+    ports:
+      - '6380:6379'
+    volumes:
+      - redis_data:/data
+    networks:
+      - translate-tool-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  translate-tool-network:
+    driver: bridge 

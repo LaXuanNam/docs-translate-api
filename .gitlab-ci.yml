@@ -1,0 +1,199 @@
+# 🚀 Smart CI/CD Pipeline  
+variables:
+  DOCKER_BUILDKIT: 1
+  FORCE_REBUILD: "${FORCE_REBUILD:-false}"  # Set to "true" to force rebuild all images
+
+stages: 
+  - detect
+  - build 
+  - deploy
+  - migrate
+
+# 🔍 Detect what changed
+detect:
+  stage: detect
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache bash git
+  script:
+    - |
+      echo "🔍 Smart change detection..."
+      
+      # Initialize with safe defaults
+      REBUILD_DEPS=false
+      MIGRATE_DB=false
+      REBUILD_DOCKER=false
+      CHANGED_SERVICES="core"
+      
+      # Check if we can detect changes
+      if [ -z "$CI_COMMIT_BEFORE_SHA" ] || [ "$CI_COMMIT_BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+        echo "🆕 First commit - full rebuild"
+        REBUILD_DEPS=true
+        MIGRATE_DB=true
+        REBUILD_DOCKER=true
+        CHANGED_SERVICES="core bot scheduler"
+      else
+        echo "🔍 Analyzing changes between commits..."
+        CHANGED_FILES=""
+        
+        # Try to get changed files (with fallback)
+        if git --version >/dev/null 2>&1; then
+          CHANGED_FILES=$(git diff --name-only "$CI_COMMIT_BEFORE_SHA" "$CI_COMMIT_SHA" 2>/dev/null || echo "")
+          if [ -z "$CHANGED_FILES" ]; then
+            CHANGED_FILES=$(git show --name-only --format="" HEAD 2>/dev/null || echo "")
+          fi
+        fi
+        
+        if [ -n "$CHANGED_FILES" ]; then
+          echo "📁 Changed files detected:"
+          echo "$CHANGED_FILES"
+          
+          # Check for dependency changes
+          case "$CHANGED_FILES" in
+            *package.json*|*yarn.lock*|*package-lock.json*)
+              REBUILD_DEPS=true
+              echo "📦 Dependencies changed"
+              ;;
+          esac
+          
+          # Check for database changes  
+          case "$CHANGED_FILES" in
+            *prisma/schema.prisma*|*prisma/migrations/*)
+              MIGRATE_DB=true
+              echo "🗄️ Database schema changed"
+              ;;
+          esac
+          
+          # Check for Docker changes
+          case "$CHANGED_FILES" in
+            *Dockerfile*|*docker-compose*.yml*)
+              REBUILD_DOCKER=true
+              echo "🐳 Docker config changed"
+              ;;
+          esac
+          
+          # Detect affected services
+          CHANGED_SERVICES=""
+          case "$CHANGED_FILES" in
+            *apps/core/*) CHANGED_SERVICES="$CHANGED_SERVICES core" ;;
+          esac
+          case "$CHANGED_FILES" in
+            *apps/bot/*) CHANGED_SERVICES="$CHANGED_SERVICES bot" ;;
+          esac
+          case "$CHANGED_FILES" in  
+            *apps/scheduler/*) CHANGED_SERVICES="$CHANGED_SERVICES scheduler" ;;
+          esac
+          case "$CHANGED_FILES" in
+            *libs/*) CHANGED_SERVICES="core bot scheduler" ;;
+          esac
+          
+          # Ensure at least one service
+          if [ -z "$CHANGED_SERVICES" ]; then
+            CHANGED_SERVICES="core"
+          fi
+        else
+          echo "⚠️ Cannot detect changes - using safe defaults"
+          REBUILD_DEPS=true
+          MIGRATE_DB=true  
+          REBUILD_DOCKER=true
+          CHANGED_SERVICES="core bot scheduler"
+        fi
+      fi
+      
+      # Clean up services list
+      CHANGED_SERVICES=$(echo "$CHANGED_SERVICES" | tr -s ' ' | sed 's/^ *//;s/ *$//')
+      
+      # Create deploy.env (ensure variables are properly expanded)
+      echo "📝 Creating deployment configuration..."
+      cat > deploy.env << EOF
+      REBUILD_DEPS=$REBUILD_DEPS
+      MIGRATE_DB=$MIGRATE_DB
+      REBUILD_DOCKER=$REBUILD_DOCKER
+      CHANGED_SERVICES=$CHANGED_SERVICES
+      EOF
+      
+      echo "✅ Configuration created:"
+      cat deploy.env
+      
+      echo ""
+      echo "🎯 Strategy: deps=$REBUILD_DEPS, migrate=$MIGRATE_DB, docker=$REBUILD_DOCKER, force=$FORCE_REBUILD"
+      echo "🎯 Services: $CHANGED_SERVICES"
+      echo "✅ Detection completed!"
+  artifacts:
+    reports:
+      dotenv: deploy.env
+    expire_in: 1h
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop"'
+
+# 📦 Build containers (conditional)  
+build:
+  stage: build
+  image: docker:24-cli
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
+  services:
+    - name: docker:24-dind
+      alias: docker
+      command: ["--tls=false"]
+  needs: 
+    - job: detect
+      artifacts: true
+  before_script:
+    - apk add --no-cache bash
+    - sleep 30
+    - until docker info; do echo "Waiting for docker daemon..."; sleep 3; done
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - bash scripts/build-images.sh $CHANGED_SERVICES
+  rules:
+    - if: ($REBUILD_DEPS == "true" || $REBUILD_DOCKER == "true" || $FORCE_REBUILD == "true" || $CHANGED_SERVICES !="") && $CI_COMMIT_REF_NAME == "develop"
+
+
+# 🗄️ Run migrations (conditional)
+migrate:
+  stage: migrate
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssh-client rsync
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh  
+    - echo "$SSH_KEY_DEV" > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H "$IP_TEST_SERVER" >> ~/.ssh/known_hosts
+  needs: 
+    - job: detect
+      artifacts: true
+    - job: deploy
+  script:
+    - bash scripts/migrate.sh
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop"'
+
+# 🚀 Deploy services
+deploy:
+  stage: deploy
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssh-client rsync
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh  
+    - echo "$SSH_KEY_DEV" > ~/.ssh/id_rsa && chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H "$IP_TEST_SERVER" >> ~/.ssh/known_hosts
+  needs: 
+    - job: detect
+      artifacts: true
+    - job: build
+      artifacts: true
+      optional: true  
+  script:
+    - |
+      # Export GitLab CI vars for script access
+      export CI_REGISTRY_USER="$CI_REGISTRY_USER"
+      export CI_REGISTRY_PASSWORD="$CI_REGISTRY_PASSWORD"  
+      export CI_REGISTRY_IMAGE="$CI_REGISTRY_IMAGE"
+      export CI_REGISTRY="$CI_REGISTRY"
+      
+      bash scripts/deploy.sh
+  environment:
+    name: development
+    url: http://$IP_TEST_SERVER
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop"'

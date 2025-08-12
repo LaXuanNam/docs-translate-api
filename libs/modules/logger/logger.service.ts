@@ -54,7 +54,7 @@ export class LoggerService {
         timestamp: pino.stdTimeFunctions.isoTime,
         base: null,
         formatters: {
-          level: (label) => {
+          level: (label: string) => {
             return { level: label.toUpperCase() };
           },
         },
