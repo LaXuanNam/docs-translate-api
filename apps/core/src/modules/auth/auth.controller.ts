@@ -1,4 +1,12 @@
-import { Body, Get, HttpCode, HttpStatus, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { User } from '@prisma/client';
 import { Auth, AuthRefreshToken } from 'libs/utils';
 import { CoreControllers } from 'libs/utils/decorators/controller-customer.decorator';
@@ -22,7 +30,7 @@ import { ApiBody } from '@nestjs/swagger';
   tag: 'Auth',
 })
 export class AuthController {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
   @Post('register')
   @ApiResponseCustom([responseRegisterSuccess, responseRegisterFail])
@@ -66,11 +74,14 @@ export class AuthController {
     try {
       const loginResult = await this.authService.loginMicrosoft(code);
 
-      const frontendRedirectUri = process.env.FRONTEND_REDIRECT_URI || 'http://localhost:3000/dashboard';
+      const frontendRedirectUri =
+        process.env.FRONTEND_REDIRECT_URL || 'http://localhost:3000/dashboard';
       const redirectUrl = `${frontendRedirectUri}?access_token=${loginResult.accessToken}&refresh_token=${loginResult.refreshToken}`;
       return res.redirect(redirectUrl);
     } catch (err) {
-      return res.status(400).send({ message: err.message || 'Microsoft login failed' });
+      return res
+        .status(400)
+        .send({ message: err.message || 'Microsoft login failed' });
     }
   }
 }
