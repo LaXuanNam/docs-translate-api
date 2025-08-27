@@ -581,7 +581,7 @@ export class DossierService {
       resource = this.userGlossaryService.getOne(body.glossary_id);
     }
     if (body.tm_id) {
-      resource = this.translationMemoryService.getOne(body.tm_id, {});
+      resource = this.translationMemoryService.getOne(body.tm_id);
     }
     return resource;
   }

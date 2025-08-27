@@ -24,10 +24,12 @@ export class TranslationMemoryService {
         const whereCondition: any = {
             deleted_at: null,
         };
-        if (pagingParams.search) {
-            whereCondition.tm_name = {
-                contains: pagingParams.search,
-            }
+        if (pagingParams.search?.trim()) {
+            const q = pagingParams.search.trim();
+            whereCondition.OR = [
+                { tm_name: { contains: q, mode: 'insensitive' } },
+                { description: { contains: q, mode: 'insensitive' } },
+            ];
         }
         const translationMemories = await this.prismaService.translationMemory.findMany({
             where: whereCondition,
@@ -40,6 +42,16 @@ export class TranslationMemoryService {
                 description: true,
                 created_by: true,
                 updated_at: true,
+                source_lang: {
+                    select: {
+                        language_code: true
+                    }
+                },
+                target_lang: {
+                    select: {
+                        language_code: true
+                    }
+                },
                 entries: {
                     where: {
                         deleted_at: null,
@@ -88,9 +100,10 @@ export class TranslationMemoryService {
                         name: true,
                     }
                 })
+                const { entries, ...rest } = tm;
 
                 return {
-                    ...tm,
+                    ...rest,
                     entryCount,
                     totalUsageCount,
                     projects,
@@ -101,33 +114,35 @@ export class TranslationMemoryService {
         return returnPaging(data, totalItems, pagingParams);
     }
 
-    async getOne(translationMemoryId: number, query: getAllTranslationMemoryDto) {
-        const pagingParams = assignPaging(query);
-        const orderObject = {
-            sortKey: pagingParams.sortKey || 'entry_id',
-            sortOrder: pagingParams.sortOrder || 'asc',
-        }
-        const whereCondition: any = {
-            deleted_at: null,
-        };
-        if (pagingParams.search) {
-            whereCondition.OR = [
-                { source_text: { startsWith: pagingParams.search, mode: 'insensitive' } },
-                { target_text: { startsWith: pagingParams.search, mode: 'insensitive' } },
-            ];
-        }
+    async getOne(translationMemoryId: number) {
         const translationMemory = await this.prismaService.translationMemory.findFirst({
             where: {
                 tm_id: translationMemoryId,
                 deleted_at: null,
             },
-            include: {
+            select: {
+                tm_id: true,
+                tm_name: true,
+                description: true,
+                created_by: true,
+                updated_at: true,
+                source_lang: {
+                    select: {
+                        language_code: true
+                    }
+                },
+                target_lang: {
+                    select: {
+                        language_code: true
+                    }
+                },
                 entries: {
-                    where: whereCondition,
-                    skip: pagingParams.skip,
-                    take: pagingParams.pageSize,
-                    orderBy: { [orderObject.sortKey]: orderObject.sortOrder },
-                    include: {
+                    where: {
+                        deleted_at: null,
+                    },
+                    select: {
+                        entry_id: true,
+                        usage_count: true,
                         project: {
                             where: {
                                 deleted_at: null,
@@ -177,21 +192,17 @@ export class TranslationMemoryService {
                 name: true,
             }
         })
-        const totalItems = await this.prismaService.translationMemoryEntry.count({
-            where: {
-                tm_id: translationMemoryId,
-                ...whereCondition
-            },
-        });
+
+        const { entries, ...rest } = translationMemory;
 
         const data = {
-            ...translationMemory,
+            ...rest,
             entryCount,
             totalUsageCount,
             projects,
             createdBy
         };
-        return returnPaging([data], totalItems, pagingParams)
+        return data;
     }
 
     async createTM(dto: CreateTranslationMemoryDto) {
@@ -238,7 +249,15 @@ export class TranslationMemoryService {
                     target_lang_id: targetLang.language_id,
                 }
             })
-            return newTranslationMemory;
+            return {
+                ...newTranslationMemory,
+                source_lang: {
+                    language_code: dto.source_lang
+                },
+                target_lang: {
+                    language_code: dto.target_lang
+                }
+            };
         } catch (error) {
             throw new ApiException(
                 `${ItemMessage.FAIL_CREATE}: ${error.message}`,

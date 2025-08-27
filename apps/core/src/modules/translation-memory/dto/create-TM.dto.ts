@@ -24,7 +24,7 @@ export class CreateTranslationMemoryDto {
         example: 'VIETNAMESE',
     })
     @IsNotEmpty()
-    @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
+    @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'" })
     source_lang: LanguageCode
 
     @ApiProperty({
@@ -32,6 +32,6 @@ export class CreateTranslationMemoryDto {
         example: 'ENGLISH',
     })
     @IsNotEmpty()
-    @IsEnum(LanguageCode, { message: "Source Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'"})
+    @IsEnum(LanguageCode, { message: "Target Language must be one of these: 'vi', 'en', 'ja', 'ko', 'zh', 'fr', 'de'" })
     target_lang: LanguageCode
 }

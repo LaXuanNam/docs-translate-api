@@ -19,7 +19,7 @@ export class TranslationMemoryController {
     constructor(
         private readonly translationMemoryService: TranslationMemoryService,
         private readonly translationMemoryEntryService: TranslationMemoryEntryService,
-    ) {}
+    ) { }
 
     @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
     @Get()
@@ -35,9 +35,8 @@ export class TranslationMemoryController {
     @HttpCode(HttpStatus.OK)
     async getOneTM(
         @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
-        @Query() query: getAllTranslationMemoryDto
     ) {
-        return await this.translationMemoryService.getOne(translationMemoryId, query);
+        return await this.translationMemoryService.getOne(translationMemoryId);
     }
 
     @Auth([PermissionTypeOfSystem.CREATE_TRANSLATION_MEMORY])
@@ -50,6 +49,7 @@ export class TranslationMemoryController {
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
+    // @Auth()
     @Patch(":translationMemoryId")
     @HttpCode(HttpStatus.OK)
     async updateTM(
@@ -66,6 +66,16 @@ export class TranslationMemoryController {
         @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
     ) {
         return await this.translationMemoryService.deleteTM(translationMemoryId);
+    }
+
+    @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])
+    @Get("translations/:translationMemoryId")
+    @HttpCode(HttpStatus.OK)
+    async getAll_TMEntryByTMId(
+        @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,
+        @Query() query: getAllTranslationMemoryDto
+    ) {
+        return await this.translationMemoryEntryService.getAll_TMEntryByTMId(translationMemoryId, query);
     }
 
     @Auth([PermissionTypeOfSystem.READ_TRANSLATION_MEMORY])

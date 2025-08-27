@@ -10,6 +10,8 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 import { Readable } from "stream";
 import * as XLSX from "xlsx";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { assignPaging, returnPaging } from "libs/utils/helpers";
+import { getAllTranslationMemoryDto } from "./dto/getAll-TM.dto";
 
 export class TranslationMemoryEntryService {
     constructor(
@@ -17,7 +19,58 @@ export class TranslationMemoryEntryService {
         private readonly prismaService: PrismaService,
         private readonly coreConfigService: CoreConfigService,
         private readonly fileTranslationService: FileTranslationService,
-    ) {}
+    ) { }
+
+    async getAll_TMEntryByTMId(translationMemoryId: number, query: getAllTranslationMemoryDto) {
+        try {
+            const pagingParams = assignPaging(query);
+            const orderObject = {
+                sortKey: pagingParams.sortKey || 'entry_id',
+                sortOrder: pagingParams.sortOrder || 'asc',
+            }
+            const whereCondition: any = {
+                tm_id: translationMemoryId,
+                deleted_at: null,
+            };
+            if (pagingParams.search) {
+                whereCondition.OR = [
+                    { source_text: { startsWith: pagingParams.search, mode: 'insensitive' } },
+                    { target_text: { startsWith: pagingParams.search, mode: 'insensitive' } },
+                ];
+            }
+            const translations = await this.prismaService.translationMemoryEntry.findMany({
+                where: whereCondition,
+                skip: pagingParams.skip,
+                take: pagingParams.pageSize,
+                orderBy: { [orderObject.sortKey]: orderObject.sortOrder },
+                select: {
+                    entry_id: true,
+                    tm_id: true,
+                    source_text: true,
+                    target_text: true,
+                    usage_count: true,
+                    project: {
+                        select: {
+                            project_id: true,
+                            project_name: true,
+                        }
+                    },
+                    updated_at: true
+                }
+            })
+
+            const totalItems = await this.prismaService.translationMemoryEntry.count({
+                where: whereCondition,
+            });
+            return returnPaging(translations, totalItems, pagingParams);
+        } catch (error) {
+            throw new ApiException(
+                `${ItemMessage.NOT_FOUND}: ${error.message}`,
+                HttpStatus.BAD_REQUEST,
+                ErrorCode.INVALID_INPUT
+            )
+        }
+    }
 
     async create_TMEntry(translationMemoryId: number, dto: CreateTranslationMemoryEntryDto) {
         try {
@@ -104,9 +157,9 @@ export class TranslationMemoryEntryService {
     }
 
     async getPresignedUrl(body: { filename: string, ext: string }) {
-            return this.fileTranslationService.getPresignedUrl(body);
-        }
-    
+        return this.fileTranslationService.getPresignedUrl(body);
+    }
+
     async importFromS3(translationMemoryId: number, s3Key: string) {
         try {
             const command = new GetObjectCommand({
@@ -114,7 +167,7 @@ export class TranslationMemoryEntryService {
                 Key: s3Key,
             });
             const response = await this.s3Client.send(command);
-        
+
             const stream = response.Body as Readable;
             if (!stream) {
                 throw new ApiException(
@@ -123,7 +176,7 @@ export class TranslationMemoryEntryService {
                     ErrorCode.INVALID_INPUT
                 );
             }
-        
+
             const chunks = [];
             for await (let chunk of stream) {
                 chunks.push(chunk);
@@ -178,6 +231,7 @@ export class TranslationMemoryEntryService {
             const result = translations.map(translation => ({
                 source_text: translation.source_text,
                 target_text: translation.target_text,
+                usage_count: translation.usage_count,
                 project_use: translation.project?.project_name
             }));
 
