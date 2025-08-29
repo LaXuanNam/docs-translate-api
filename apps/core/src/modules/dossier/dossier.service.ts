@@ -3,7 +3,7 @@ import { UserDto } from '../users/dto/user.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { CreateDossierDto } from './dto/create-dossier.dto';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
-import { ErrorCode, Field_directory, FIELD_DIRECTORY_LABELS, Formality, FORMALITY_LABELS, Status, Tone, TONE_LABELS } from 'libs/utils/enum';
+import { DossierRoleType, ErrorCode, Field_directory, Formality, Status, Tone } from 'libs/utils/enum';
 import { UpdateDossierDto } from './dto/update-dossier.dto';
 import { ApiException } from 'libs/utils/exception';
 import { AddResourceDto } from './dto/add-resource.dto';
@@ -143,6 +143,21 @@ export class DossierService {
       },
     });
 
+    if (body.isDefault) {
+      await this.prismaService.dossier.updateMany({
+        where: {
+          dossier_id: { not: dossier.dossier_id },
+          created_by: user_id,
+          isDefault: true,
+          deleted_at: null,
+          DossierMember: {
+            some: { user_id, deleted_at: null }
+          }
+        },
+        data: { isDefault: false },
+      });
+    }
+
     if (body.glossary_ids && body.glossary_ids.length > 0) {
       await this.prismaService.dossierGlossary.createMany({
         data: body.glossary_ids.map(id => ({
@@ -196,9 +211,6 @@ export class DossierService {
   }
 
   async getDossierOptions() {
-    const toneOptions = Object.values(Tone).map(value => ({ value, lable: TONE_LABELS[value] }));
-    const formalityOptions = Object.values(Formality).map(value => ({ value, lable: FORMALITY_LABELS[value] }));
-    const fieldOptions = Object.values(Field_directory).map(value => ({ value, lable: FIELD_DIRECTORY_LABELS[value] }));
     const LanguageCode = await this.prismaService.language.findMany();
 
     const userGlossaryRaw = await this.prismaService.userGlossary.findMany({
@@ -263,9 +275,9 @@ export class DossierService {
     });
 
     return {
-      toneOptions,
-      formalityOptions,
-      fieldOptions,
+      Tone,
+      Formality,
+      Field_directory,
       LanguageCode,
       userGlossary,
       translationMemory,
@@ -274,7 +286,7 @@ export class DossierService {
   }
 
   async getDossierDetail(dossier_id: number) {
-    return await this.prismaService.dossier.findUnique({
+    return await this.prismaService.dossier.findFirst({
       where: {
         dossier_id: dossier_id,
         deleted_at: null
@@ -288,6 +300,7 @@ export class DossierService {
         target_lang: { select: { language_code: true } },
         tone: true,
         formality: true,
+        isDefault: true,
         translationTextRequest: { select: { text_request_id: true } },
         fileTranslationRequest: { select: { translation_request_id: true } },
         custom_instructions: true,
@@ -339,8 +352,14 @@ export class DossierService {
   }
 
   async updateDossier(body: UpdateDossierDto, id: number) {
+    const user = ContextProvider.getAuthUser<UserDto>();
+    const user_id = user.user_id;
+
     await this.prismaService.dossier.update({
-      where: { dossier_id: id, deleted_at: null },
+      where: {
+        dossier_id: id,
+        deleted_at: null,
+      },
       data: {
         dossier_name: body.dossier_name,
         description: body.description,
@@ -354,6 +373,28 @@ export class DossierService {
         updated_at: new Date(),
       },
     });
+
+    if (body.isDefault) {
+      await this.prismaService.dossier.updateMany({
+        where: {
+          dossier_id: { not: id },
+          isDefault: true,
+          deleted_at: null,
+          OR: [
+            { created_by: user_id, },
+            {
+              DossierMember: {
+                some: {
+                  user_id,
+                  deleted_at: null
+                }
+              }
+            }
+          ]
+        },
+        data: { isDefault: false },
+      });
+    }
 
     if (body.glossary_ids) {
       await this.updateGlossaryLinks(id, body.glossary_ids);
@@ -447,7 +488,7 @@ export class DossierService {
   }
 
   private async updateDossierMembers(dossier_id: number, members?: { user_id: number, dossier_role_id: number }[]) {
-    const dossier = await this.prismaService.dossier.findUnique({
+    const dossier = await this.prismaService.dossier.findFirst({
       where: { dossier_id },
       select: { created_by: true }
     });
@@ -525,42 +566,160 @@ export class DossierService {
   }
 
   async addResource(id: number, body: AddResourceDto) {
-    if (body.glossary_ids) {
-      await this.updateGlossaryLinks(id, body.glossary_ids);
+    if (body.glossary_ids?.length) {
+      const incoming = Array.from(new Set(body.glossary_ids.map(Number)));
+      const existing = await this.prismaService.dossierGlossary.findMany({
+        where: { dossier_id: id, glossary_id: { in: incoming } },
+        select: { id: true, glossary_id: true, deleted_at: true },
+      });
+      const existByGlossaryId = new Map(existing.map(x => [x.glossary_id, x]));
+      const toRestoreIds = existing.filter(x => x.deleted_at !== null).map(x => x.id);
+      const toCreate = incoming
+        .filter(gid => !existByGlossaryId.has(gid))
+        .map(gid => ({ dossier_id: id, glossary_id: gid }));
+
+      await this.prismaService.$transaction(async (tx) => {
+        if (toRestoreIds.length) {
+          await tx.dossierGlossary.updateMany({
+            where: { id: { in: toRestoreIds } },
+            data: { deleted_at: null },
+          });
+        }
+        if (toCreate.length) {
+          await tx.dossierGlossary.createMany({
+            data: toCreate,
+            skipDuplicates: true,
+          });
+        }
+      });
     }
 
-    if (body.tm_ids) {
-      await this.updateTmLinks(id, body.tm_ids);
+    if (body.tm_ids?.length) {
+      const incoming = Array.from(new Set(body.tm_ids.map(Number)));
+      const existing = await this.prismaService.dossierTM.findMany({
+        where: { dossier_id: id, tm_id: { in: incoming } },
+        select: { id: true, tm_id: true, deleted_at: true },
+      });
+      const existByTmId = new Map(existing.map(x => [x.tm_id, x]));
+      const toRestoreIds = existing.filter(x => x.deleted_at !== null).map(x => x.id);
+      const toCreate = incoming
+        .filter(tmId => !existByTmId.has(tmId))
+        .map(tmId => ({ dossier_id: id, tm_id: tmId }));
+
+      await this.prismaService.$transaction(async (tx) => {
+        if (toRestoreIds.length) {
+          await tx.dossierTM.updateMany({
+            where: { id: { in: toRestoreIds } },
+            data: { deleted_at: null },
+          });
+        }
+        if (toCreate.length) {
+          await tx.dossierTM.createMany({
+            data: toCreate,
+            skipDuplicates: true,
+          });
+        }
+      });
     }
 
     return { success: true };
   }
 
   async addMembers(id: number, body: AddMemberDossierDto) {
-    if (body.members) {
-      await this.updateDossierMembers(id, body.members);
+    if (body.members?.length) {
+      const lastRoleByUser = new Map<number, number>();
+      for (const m of body.members ?? []) {
+        const uid = Number(m.user_id);
+        const rid = Number(m.dossier_role_id);
+        if (Number.isInteger(uid) && Number.isInteger(rid)) {
+          lastRoleByUser.set(uid, rid);
+        }
+      }
+      if (!lastRoleByUser.size) return { success: true };
+      const userIds = [...lastRoleByUser.keys()];
+
+      const existing = await this.prismaService.dossierMember.findMany({
+        where: { dossier_id: id, user_id: { in: userIds } },
+        select: {
+          dossier_member_id: true,
+          user_id: true,
+          dossier_role_id: true,
+          deleted_at: true,
+        },
+      });
+      const existByUser = new Map(existing.map(e => [e.user_id, e]));
+
+      const restoreByRole = new Map<number, number[]>();
+      const updateByRole = new Map<number, number[]>();
+      const createByRole = new Map<number, { dossier_id: number; user_id: number; dossier_role_id: number }[]>();
+
+      for (const uid of userIds) {
+        const targetRole = lastRoleByUser.get(uid)!;
+        const ex = existByUser.get(uid);
+
+        if (!ex) {
+          const arr = createByRole.get(targetRole) ?? [];
+          arr.push({ dossier_id: id, user_id: uid, dossier_role_id: targetRole });
+          createByRole.set(targetRole, arr);
+          continue;
+        }
+
+        if (ex.deleted_at) {
+          const arr = restoreByRole.get(targetRole) ?? [];
+          arr.push(ex.dossier_member_id);
+          restoreByRole.set(targetRole, arr);
+        } else if (ex.dossier_role_id !== targetRole) {
+          const arr = updateByRole.get(targetRole) ?? [];
+          arr.push(ex.dossier_member_id);
+          updateByRole.set(targetRole, arr);
+        }
+      }
+
+      await this.prismaService.$transaction(async (tx) => {
+        for (const [roleId, ids] of restoreByRole) {
+          await tx.dossierMember.updateMany({
+            where: { dossier_member_id: { in: ids } },
+            data: { deleted_at: null, dossier_role_id: roleId },
+          });
+        }
+        for (const [roleId, ids] of updateByRole) {
+          await tx.dossierMember.updateMany({
+            where: { dossier_member_id: { in: ids } },
+            data: { dossier_role_id: roleId },
+          });
+        }
+        for (const [, rows] of createByRole) {
+          if (rows.length) {
+            await tx.dossierMember.createMany({
+              data: rows,
+              skipDuplicates: true,
+            });
+          }
+        }
+      });
+
     }
     return { success: true };
   }
 
-  async deleteResource(body: { dossier_id: number, glossary_id?: number, tm_id?: number, user_id?: number }) {
-    if (body.glossary_id) {
+  async deleteResource(payload: { dossier_id: number, glossary_id?: number, tm_id?: number, user_id?: number }) {
+    if (payload.glossary_id) {
       await this.prismaService.dossierGlossary.update({
-        where: { dossier_id_glossary_id: { dossier_id: body.dossier_id, glossary_id: body.glossary_id } },
+        where: { dossier_id_glossary_id: { dossier_id: payload.dossier_id, glossary_id: payload.glossary_id } },
         data: { deleted_at: new Date() }
       });
     }
 
-    if (body.tm_id) {
+    if (payload.tm_id) {
       await this.prismaService.dossierTM.update({
-        where: { dossier_id_tm_id: { dossier_id: body.dossier_id, tm_id: body.tm_id } },
+        where: { dossier_id_tm_id: { dossier_id: payload.dossier_id, tm_id: payload.tm_id } },
         data: { deleted_at: new Date() }
       });
     }
 
-    if (body.user_id) {
+    if (payload.user_id) {
       await this.prismaService.dossierMember.update({
-        where: { dossier_id_user_id: { dossier_id: body.dossier_id, user_id: body.user_id } },
+        where: { dossier_id_user_id: { dossier_id: payload.dossier_id, user_id: payload.user_id } },
         data: { deleted_at: new Date() }
       });
     }

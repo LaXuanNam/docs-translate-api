@@ -5,9 +5,10 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { DossierPermissionType } from '@prisma/client';
+import { DossierPermissionType, User } from '@prisma/client';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import { DOSSIER_PERMISSIONS_KEY } from '../decorators/dossier-permission.decorator';
+import { ContextProvider } from '../providers/context.provider';
 
 @Injectable()
 export class DossierPermissionGuard implements CanActivate {
@@ -28,10 +29,13 @@ export class DossierPermissionGuard implements CanActivate {
 
         const request = context.switchToHttp().getRequest();
         const user = request.user;
-        const dossier_id = +request.params.dossier_id || +request.body.dossier_id || +request.params.id || +request.body.id;
+        const dossier_id = +request.params.dossier_id || +request.body.dossier_id || +request.params.id || +request.body.id || +request.query.dossier_id || +request.query.id;
         console.log('user:', user, 'dossier_id:', dossier_id);
-        if (!user || !dossier_id) {
-            throw new ForbiddenException('Missing user or dossier context');
+        if (!user) {
+            throw new ForbiddenException('Missing user');
+        }
+        if (!dossier_id) {
+            throw new ForbiddenException('Missing dossier context');
         }
 
         const member = await this.prisma.dossierMember.findFirst({

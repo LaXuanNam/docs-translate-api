@@ -23,6 +23,7 @@ import {
 } from './response/schema';
 import { CoreUserLoginDto } from './dto/login.dto';
 import { ApiBody } from '@nestjs/swagger';
+import { CoreConfigService } from '../config/core-config.service';
 
 @CoreControllers({
   path: 'auth',
@@ -30,7 +31,10 @@ import { ApiBody } from '@nestjs/swagger';
   tag: 'Auth',
 })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly coreConfigService: CoreConfigService,
+  ) { }
 
   @Post('register')
   @ApiResponseCustom([responseRegisterSuccess, responseRegisterFail])
@@ -57,14 +61,14 @@ export class AuthController {
   @Get('microsoft/login')
   async microsoftLogin(@Res() res: Response) {
     const params = new URLSearchParams({
-      client_id: process.env.MICROSOFT_AZURE_CLIENT_ID!,
+      client_id: this.coreConfigService.azure.clientId!,
       response_type: 'code',
-      redirect_uri: process.env.MICROSOFT_AZURE_REDIRECT_URI!,
+      redirect_uri: this.coreConfigService.azure.redirectUri!,
       response_mode: 'query',
       scope: 'openid profile email',
     });
 
-    const redirectUrl = `https://login.microsoftonline.com/${process.env.MICROSOFT_AZURE_TENANT_ID}/oauth2/v2.0/authorize?${params.toString()}`;
+    const redirectUrl = `https://login.microsoftonline.com/${this.coreConfigService.azure.tenantId}/oauth2/v2.0/authorize?${params.toString()}`;
 
     return res.redirect(redirectUrl);
   }
@@ -74,9 +78,8 @@ export class AuthController {
     try {
       const loginResult = await this.authService.loginMicrosoft(code);
 
-      const frontendRedirectUri =
-        process.env.FRONTEND_REDIRECT_URL || 'http://localhost:3000/dashboard';
-      const redirectUrl = `${frontendRedirectUri}?access_token=${loginResult.accessToken}&refresh_token=${loginResult.refreshToken}`;
+      const frontendRedirectUrl = this.coreConfigService.api.frontendRedirectUrl || 'http://localhost:3000/dashboard';
+      const redirectUrl = `${frontendRedirectUrl}?access_token=${loginResult.accessToken}&refresh_token=${loginResult.refreshToken}`;
       return res.redirect(redirectUrl);
     } catch (err) {
       return res

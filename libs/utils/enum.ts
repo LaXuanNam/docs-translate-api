@@ -144,16 +144,6 @@ export enum Field_directory {
   EDUCATION = 'EDUCATION',
 }
 
-export const FIELD_DIRECTORY_LABELS: Record<Field_directory, string> = {
-  ENGINEERING: "Kỹ thuật",
-  LEGAL: "Pháp lý",
-  HEALTHCARE: "Y tế",
-  BUSINESS: "Kinh doanh",
-  MARKETING: "Maketing",
-  FINANCE: "Tài chính",
-  EDUCATION: 'Giáo dục',
-};
-
 export enum LanguageCode {
   vi = 'vi',
   en = 'en',
@@ -183,7 +173,6 @@ export enum AIModelProvider {
   xAI = 'xAI',
 }
 
-
 export enum Tone {
   PROFESSIONAL = 'PROFESSIONAL',
   FRIENDLY = 'FRIENDLY',
@@ -192,14 +181,6 @@ export enum Tone {
   NEUTRAL = 'NEUTRAL',
 }
 
-export const TONE_LABELS: Record<Tone, string> = {
-  PROFESSIONAL: 'Chuyên nghiệp',
-  FRIENDLY: 'Thân thiện',
-  SERIOUS: 'Ngiêm túc',
-  CREATIVE: 'Sáng tạo',
-  NEUTRAL: 'Trung tính',
-};
-
 export enum Formality {
   VERYFORMAL = 'VERYFORMAL',
   FORMAL = 'FORMAL',
@@ -207,14 +188,6 @@ export enum Formality {
   COMFORTABLE = 'COMFORTABLE',
   VERYCOMFORTABLE = 'VERYCOMFORTABLE',
 }
-
-export const FORMALITY_LABELS: Record<Formality, string> = {
-  VERYFORMAL: 'Rất trang trọng',
-  FORMAL: 'Trang trọng',
-  MEDIUM: 'Trung bình',
-  COMFORTABLE: 'Thoải mái',
-  VERYCOMFORTABLE: 'Rất thoải mái',
-};
 
 export enum DossierRoleType {
   OWNER = 'OWNER',

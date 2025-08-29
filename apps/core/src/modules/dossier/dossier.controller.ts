@@ -81,8 +81,18 @@ export class DossierController {
   @AuthDossier([DossierPermissionType.DELETE_RESOURCE, DossierPermissionType.DELETE_MEMBER])
   @Delete('delete-resource')
   @HttpCode(HttpStatus.OK)
-  deleteResource(@Body() body: { dossier_id: number, glossary_id?: number, tm_id?: number, user_id?: number }) {
-    return this.dossierService.deleteResource(body);
+  deleteResource(
+    @Query('dossier_id') dossier_id: string,
+    @Query('glossary_id') glossary_id?: string,
+    @Query('tm_id') tm_id?: string,
+    @Query('user_id') user_id?: string,
+  ) {
+    return this.dossierService.deleteResource({
+      dossier_id: Number(dossier_id),
+      glossary_id: glossary_id ? Number(glossary_id) : undefined,
+      tm_id: tm_id ? Number(tm_id) : undefined,
+      user_id: user_id ? Number(user_id) : undefined,
+    });
   }
 
   @Auth()
@@ -94,7 +104,7 @@ export class DossierController {
   }
 
   @Auth()
-  // @AuthDossier([DossierPermissionType.READ_RESOURCE])
+  @AuthDossier([DossierPermissionType.READ_RESOURCE])
   @Get('detail-resource')
   @HttpCode(HttpStatus.OK)
   getDossierDetailResource(@Body() body: { dossier_id: number, glossary_id?: number, tm_id?: number }) {
