@@ -122,6 +122,9 @@ export class UserGlossaryService {
           description: dto.description ?? existUserGlossary.description,
           category: dto.category ?? existUserGlossary.category,
         },
+        include: {
+          creator: { select: { name: true } },
+        },
       });
       return updatedUserGlossary;
     } catch (error) {

@@ -45,14 +45,4 @@ export class CreateUserGlossaryEntryDto {
   @MaxLength(1000, { message: 'Description must be at most 1000 characters long' })
   @IsOptional()
   description?: string;
-
-  @ApiProperty({
-    description:
-      'Category of the term',
-    example: 'ENGINERRING',
-  })
-  @IsNotEmpty()
-  @IsEnum(Field_directory,
-    { message: 'Category must be one of these "ENGINEERING", "LEGAL", "HEALTHCARE", "BUSINESS", "MARKETING", "FINANCE", "EDUCATION"' })
-  category: Field_directory
 }
