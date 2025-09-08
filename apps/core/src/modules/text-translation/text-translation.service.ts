@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import axios from 'axios';
 import { ApiException } from 'libs/utils/exception';
@@ -9,6 +9,7 @@ import { TextTranslationDto } from './dto/text-translation.dto';
 import { Response } from 'express';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { CoreConfigService } from '../config/core-config.service';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class TextTranslationService {
@@ -20,75 +21,94 @@ export class TextTranslationService {
   async translationText(body: TextTranslationDto) {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
-    const dossier = await this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } });
-    const aiModel = await this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } });
-    const source_lang = await this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } });
-    const target_lang = await this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } });
 
-    if (!dossier || !aiModel || !source_lang || !target_lang) {
-      throw new ApiException(
-        'dossier or aiModel or source_lang or target_lang not found',
-        HttpStatus.NOT_FOUND,
-        ErrorCode.INVALID_INPUT,
-      );
+    const [dossier, aiModel, sourceLang, targetLang] = await Promise.all([
+      this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } }),
+      this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } }),
+      this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }),
+      this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } }),
+    ]);
+
+    if (!dossier || !aiModel || !sourceLang || !targetLang) {
+      throw new NotFoundException('dossier or aiModel or source_lang or target_lang not found');
+    }
+    if (!sourceLang.language_code || !targetLang.language_code) {
+      throw new BadRequestException('source/target language_code is missing');
     }
 
     const formData = require('form-data');
     const form = new formData();
-    form.append('plain_txt', body.text);
-    form.append('file_lang', source_lang.language_code);
-    form.append('dest_lang', target_lang.language_code);
-    form.append('custom_prompt', body.prompt_text);
+    form.append('plain_txt', body.text ?? '');
+    form.append('file_lang', sourceLang.language_code);
+    form.append('dest_lang', targetLang.language_code);
+    if (body.prompt_text) form.append('custom_prompt', body.prompt_text);
 
-    const aiRes = await axios.post(
-      `${this.configService.api.apiBaseUrlAiText}/translate/preview`,
-      form,
-      {
-        headers: form.getHeaders(),
-        maxContentLength: Infinity,
-        maxBodyLength: Infinity,
+    let aiRes: any;
+    try {
+      aiRes = await axios.post(
+        `${this.configService.api.apiBaseUrlAiTranslation}/translate/preview`,
+        form,
+        { headers: form.getHeaders(), maxContentLength: Infinity, maxBodyLength: Infinity }
+      );
+    } catch (e: any) {
+      const status = e?.response?.status;
+      if (status) {
+        throw new ServiceUnavailableException(`AI translation service error: ${status}`);
       }
-    );
+      throw new ServiceUnavailableException('AI translation service unreachable');
+    }
 
-    const prompt = await this.prisma.prompt.create({
-      data: {
-        prompt_name: '',
-        prompt_text: body.prompt_text,
-        created_by: user_id
+    const result = aiRes?.data?.result;
+    const time_taken = aiRes?.data?.time_taken;
+    if (!result || !result.req_id || !Array.isArray(result.text) || !result.text[0]?.translated) {
+      throw new ServiceUnavailableException('AI response malformed');
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const prompt = await tx.prompt.create({
+          data: {
+            prompt_name: body.prompt_text ? body.prompt_text.slice(0, 64) : 'translation_prompt',
+            prompt_text: body.prompt_text ?? '',
+            created_by: user_id,
+          },
+        });
+
+        await tx.translationTextRequest.create({
+          data: {
+            user_id,
+            source_lang_id: sourceLang.language_id,
+            target_lang_id: targetLang.language_id,
+            req_id: result.req_id,
+            source_text: body.text,
+            translated_text: result.text[0].translated,
+            project_id: body.project_id,
+            ai_model_id: aiModel.id,
+            prompt_id: prompt.prompt_id,
+            dossier_id: body.dossier_id,
+            status: Status_text.COMPLETED,
+            expiresAt: null,
+          },
+        });
+
+        return prompt;
+      });
+
+      return { result, time_taken };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError) {
+        if (e.code === 'P2002') {
+          throw new BadRequestException('Duplicate req_id');
+        }
+        if (e.code === 'P2003') {
+          throw new BadRequestException('Foreign key constraint failed');
+        }
+        if (e.code === 'P2025') {
+          throw new NotFoundException('Record not found');
+        }
       }
-    });
-
-    await this.prisma.translationTextRequest.create({
-      data: {
-        user_id: user_id,
-        source_lang_id: source_lang.language_id,
-        target_lang_id: target_lang.language_id,
-        req_id: aiRes.data.result.req_id,
-        source_text: body.text,
-        translated_text: aiRes.data.result.text[0].translated,
-        ai_model_id: aiModel.id,
-        prompt_id: prompt.prompt_id,
-        dossier_id: body.dossier_id,
-        status: body.status != null ? body.status : Status_text.COMPLETED,
-        expiresAt: body.status != null ? new Date(Date.now() + 60 * 60 * 1000) : null,
-      }
-    });
-
-    await this.prisma.fileTranslationRequest.updateMany({
-      where: {
-        created_by: user_id,
-        deleted_at: null,
-        expiresAt: { lt: new Date() }
-      },
-      data: {
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-      }
-    })
-
-    return {
-      result: aiRes.data.result,
-      time_taken: aiRes.data.time_taken
-    };
+      throw e;
+    }
   }
 
   async getListAll() {

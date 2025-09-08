@@ -9,11 +9,12 @@ export class CleanUpService {
     @Cron('*/10 * * * *')
     async deleteExpiredDrafts() {
         const now = new Date();
+        const minutesAgo = new Date(now.getTime() - 10 * 60 * 1000);
 
         const expiredFiles = await this.prisma.fileTranslationRequest.findMany({
             where: {
                 project_id: null,
-                expiresAt: { lt: now }
+                expiresAt: { lt: minutesAgo }
             }
         });
         const expiredIds = expiredFiles.map(f => f.translation_request_id);
@@ -29,7 +30,7 @@ export class CleanUpService {
         await this.prisma.translationTextRequest.deleteMany({
             where: {
                 project_id: null,
-                expiresAt: { lt: now }
+                expiresAt: { lt: minutesAgo }
             }
         });
     }

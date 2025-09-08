@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
 import { UserDto } from '../users/dto/user.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { CreateDossierDto } from './dto/create-dossier.dto';
@@ -11,7 +11,7 @@ import { AddMemberDossierDto } from './dto/add-member-dossier.dto';
 import { UserGlossaryService } from '../user-glossary/user-glossary.service';
 import { TranslationMemoryService } from '../translation-memory/translation-memory.service';
 import { getAllDossierDto } from './dto/get-all-dossier.dto';
-import { assignPaging } from 'libs/utils/helpers';
+import { assignPaging, returnPaging } from 'libs/utils/helpers';
 
 @Injectable()
 export class DossierService {
@@ -43,19 +43,20 @@ export class DossierService {
     };
 
     if (pagingParams.search) {
+      const search = pagingParams.search.trim();
       where.AND = [
         {
           OR: [
-            { dossier_name: { contains: pagingParams.search } },
+            { dossier_name: { contains: search, mode: 'insensitive' } },
           ]
         }
       ];
     }
     const dossiers = await this.prismaService.dossier.findMany({
-      where: where,
+      where,
       orderBy: orderObject,
       skip: pagingParams.skip,
-      take: pagingParams.take,
+      take: pagingParams.pageSize,
       select: {
         dossier_id: true,
         dossier_name: true,
@@ -91,6 +92,10 @@ export class DossierService {
       }
     });
 
+    const totalItems = await this.prismaService.dossier.count({
+      where,
+    });
+
     const data = dossiers.map(item => {
       const roleCount = { VIEWER: 0, EDITOR: 0, OWNER: 0 };
       item.DossierMember.forEach(m => {
@@ -121,7 +126,7 @@ export class DossierService {
       };
     });
 
-    return data;
+    return returnPaging(data, totalItems, pagingParams);
   }
 
   async createDossier(body: CreateDossierDto) {

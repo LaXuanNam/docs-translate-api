@@ -11,7 +11,7 @@ import { assignPaging, returnPaging } from 'libs/utils/helpers';
 
 @Injectable()
 export class UserGlossaryService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly prismaService: PrismaService) { }
 
   private async findByGlossaryId(glossaryId: number) {
     const glossary = await this.prismaService.userGlossary.findFirst({

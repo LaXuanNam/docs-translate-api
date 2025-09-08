@@ -30,8 +30,7 @@ export class CoreConfigService extends ConfigService {
   };
 
   api = {
-    apiBaseUrlAiText: this.getOrThrow('API_BASE_URL_AI_TEXT'),
-    apiBaseUrlAiFile: this.getOrThrow('API_BASE_URL_AI_FILE'),
+    apiBaseUrlAiTranslation: this.getOrThrow('API_BASE_URL_AI_TRANSLATION'),
     frontendRedirectUrl: this.getOrThrow('FRONTEND_REDIRECT_URL'),
   };
 }

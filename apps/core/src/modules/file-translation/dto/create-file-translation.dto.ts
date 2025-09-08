@@ -19,6 +19,7 @@ export class CreateFileTranslationDto {
     @IsNotEmpty({ message: 'File name is required' })
     file_name: string;
 
+    @IsOptional()
     @ApiProperty({
         description: 'Project ID',
         example: 5,
@@ -26,7 +27,7 @@ export class CreateFileTranslationDto {
     })
     @IsNumber({}, { message: 'Project ID must be a number' })
     @IsPositive({ message: 'Project ID must be a positive number' })
-    project_id: number;
+    project_id?: number;
 
     @ApiProperty({
         description: 'Source language ID',
