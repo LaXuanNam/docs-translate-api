@@ -1,13 +1,24 @@
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from "class-validator";
 import { ProjectRoleType, Status_project } from "libs/utils/enum";
 
 export class CreateProjectDto {
+    @IsNotEmpty()
+    @IsString()
     project_name: string;
+
+    @IsNotEmpty()
+    @IsString()
     description: string;
-    status?: Status_project;
-    created_by: number;
-    language_source_id: number;
-    language_target_id: number;
-    member_ids: { email: string, role: ProjectRoleType }[];
-    file_request_ids: number[];
-    text_request_ids: number[];
+
+    @IsEnum(Status_project)
+    status: Status_project;
+
+    @IsOptional()
+    member_ids?: { email: string, role: ProjectRoleType }[];
+
+    @IsOptional()
+    file_request_ids?: number[];
+
+    @IsOptional()
+    text_request_ids?: number[];
 }

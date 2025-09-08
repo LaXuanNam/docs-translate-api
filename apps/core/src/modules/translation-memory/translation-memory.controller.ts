@@ -49,7 +49,6 @@ export class TranslationMemoryController {
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
-    // @Auth()
     @Patch(":translationMemoryId")
     @HttpCode(HttpStatus.OK)
     async updateTM(

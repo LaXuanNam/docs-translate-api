@@ -11,7 +11,7 @@ import { UpdateSettingDto } from "./dto/update-setting.dto";
     tag: 'Setting'
 })
 export class SettingController {
-    constructor(private readonly settingService: SettingService) {}
+    constructor(private readonly settingService: SettingService) { }
 
     @Auth([PermissionTypeOfSystem.MANAGE_SETTINGS])
     @Get()

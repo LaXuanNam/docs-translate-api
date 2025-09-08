@@ -8,10 +8,12 @@ import { CreateFileTranslationDto } from '../../file-translation/dto/create-file
 import { FileTranslationService } from '../../file-translation/file-translation.service';
 import { MemberProjectDto } from '../dto/member-project.dto';
 import { ApiException } from 'libs/utils/exception';
-import { ErrorCode, Status_file, Status_text } from 'libs/utils/enum';
+import { ErrorCode, ItemMessage, Status_file, Status_text } from 'libs/utils/enum';
 import { CreateProjectDto } from '../dto/create-project.dto';
 import { getAllProjectDto } from '../dto/get-all-project.dto';
-import { assignPaging } from 'libs/utils/helpers';
+import { assignPaging, returnPaging } from 'libs/utils/helpers';
+import { User } from '@prisma/client';
+import { UpdateProjectDto } from '../dto/update-project.dto';
 
 @Injectable()
 export class ProjectService {
@@ -38,10 +40,11 @@ export class ProjectService {
     };
 
     if (pagingParams.search) {
+      const q = pagingParams.search.trim();
       where.AND = [
         {
           OR: [
-            { project_name: { contains: pagingParams.search } },
+            { project_name: { contains: q, mode: 'insensitive' } },
           ],
         },
       ];
@@ -71,7 +74,11 @@ export class ProjectService {
       }
     })
 
-    return projects.map(project => {
+    const totalItems = await this.prismaService.project.count({
+      where,
+    });
+
+    const data = projects.map(project => {
       const filesCount = project.file_translation_requests.length;
       const translatedFilesCount = project.file_translation_requests.length;
       const translatedTextCuont = project.translation_text_requests.length;
@@ -94,11 +101,12 @@ export class ProjectService {
         updated_at: project.updated_at
       }
     });
+    return returnPaging(data, totalItems, pagingParams);
   }
 
 
   async getDetailProject(id: number) {
-    return await this.prismaService.project.findUnique({
+    const project = await this.prismaService.project.findFirst({
       where: { project_id: id, deleted_at: null },
       include: {
         creator: {
@@ -127,6 +135,19 @@ export class ProjectService {
         }
       }
     });
+    const user: User = ContextProvider.getAuthUser();
+    const userId = user.user_id;
+    let role = "";
+    project?.project_members.forEach(member => {
+      if (member.user.user_id == userId) {
+        role = member.project_role.role_type;
+      }
+    });
+
+    return {
+      ...project,
+      role
+    };
   }
 
   async translationTextInProject(body: TextTranslationDto) {
@@ -157,7 +178,7 @@ export class ProjectService {
   }
 
   async addMemberProject(body: MemberProjectDto) {
-    const user = await this.prismaService.user.findUnique({
+    const user = await this.prismaService.user.findFirst({
       where: { email: body.email, deleted_at: null },
     })
     if (!user) {
@@ -177,7 +198,23 @@ export class ProjectService {
         user_id: user.user_id,
         project_role_id: project_role.project_role_id,
       },
+      select: {
+        project_id: true,
+        user: {
+          select: {
+            user_id: true,
+            name: true,
+            email: true,
+          }
+        },
+        project_role: {
+          select: {
+            role_type: true,
+          }
+        }
+      }
     });
+
     return member;
   }
 
@@ -203,7 +240,7 @@ export class ProjectService {
   }
 
   async updateMemberProject(body: MemberProjectDto) {
-    const user = await this.prismaService.user.findUnique({
+    const user = await this.prismaService.user.findFirst({
       where: { email: body.email, deleted_at: null },
     })
     if (!user) {
@@ -232,14 +269,38 @@ export class ProjectService {
   }
 
   async createProject(body: CreateProjectDto) {
+    const user: User = ContextProvider.getAuthUser();
+    const userId = user.user_id;
+    const userName = user.name;
     const project = await this.prismaService.project.create({
       data: {
         project_name: body.project_name,
         description: body.description,
         status: body.status ?? 'ACTIVE',
-        created_by: body.created_by,
+        created_by: userId,
       },
     });
+
+    const projectRoleOwner = await this.prismaService.projectRole.findFirst({
+      where: {
+        role_type: "OWNER"
+      }
+    });
+    if (!projectRoleOwner) {
+      throw new ApiException(
+        "Role Owner of Project not exists",
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT
+      )
+    }
+
+    await this.prismaService.projectMember.create({
+      data: {
+        project_id: project.project_id,
+        user_id: userId,
+        project_role_id: projectRoleOwner.project_role_id
+      }
+    })
 
     if (body.member_ids?.length) {
       for (const member of body.member_ids) {
@@ -281,6 +342,93 @@ export class ProjectService {
       });
     }
 
-    return project;
+    return {
+      ...project,
+      owner_name: userName,
+      files_count: 0,
+      members_count: 1,
+      translated_files_count: 0,
+      translated_text_cuont: 0,
+      role: "OWNER",
+    };
+  }
+
+  async deleteProject(projectId: number) {
+    const existProject = await this.prismaService.project.findFirst({
+      where: {
+        project_id: projectId,
+        deleted_at: null
+      }
+    });
+    if (!existProject) {
+      throw new ApiException(
+        ItemMessage.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT
+      )
+    }
+    try {
+      const [_, deletedProject] = await this.prismaService.$transaction([
+        this.prismaService.projectMember.updateMany({
+          where: {
+            project_id: projectId,
+          },
+          data: {
+            deleted_at: new Date(),
+          }
+        }),
+        this.prismaService.project.update({
+          where: {
+            project_id: projectId
+          },
+          data: {
+            deleted_at: new Date()
+          },
+        }),
+      ]);
+
+      return deletedProject;
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: + ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INVALID_INPUT
+      )
+    }
+  }
+
+  async updateProject(projectId: number, data: UpdateProjectDto) {
+    const existProject = await this.prismaService.project.findFirst({
+      where: {
+        project_id: projectId,
+        deleted_at: null
+      }
+    });
+    if (!existProject) {
+      throw new ApiException(
+        ItemMessage.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT
+      )
+    }
+    try {
+      const updatedProject = await this.prismaService.project.update({
+        where: {
+          project_id: projectId,
+        },
+        data: {
+          project_name: data.project_name ?? existProject.project_name,
+          description: data.description ?? existProject.description,
+          status: data.status ?? existProject.status,
+        },
+      })
+      return updatedProject;
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_UPDATE}: ${error.message}`,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_INPUT
+      )
+    }
   }
 }

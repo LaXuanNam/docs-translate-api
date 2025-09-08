@@ -41,7 +41,7 @@ export class FileTranslationController {
   }
 
   @Auth()
-  @Post('eidt-translation')
+  @Post('edit-translation')
   editTranslation(@Body() body: EditFileTranslateDto,) {
     return this.fileTranslationService.editTranslation(body);
   }

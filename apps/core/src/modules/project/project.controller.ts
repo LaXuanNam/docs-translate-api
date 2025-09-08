@@ -1,4 +1,4 @@
-import { Body, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { ProjectService } from './services/project.service';
 import { CoreControllers } from 'libs/utils/decorators/controller-customer.decorator';
 import { Auth, AuthProject, AuthUser } from 'libs/utils';
@@ -8,6 +8,7 @@ import { ProjectRolePermissionType } from 'libs/utils/enum';
 import { MemberProjectDto } from './dto/member-project.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { getAllProjectDto } from './dto/get-all-project.dto';
+import { UpdateProjectDto } from './dto/update-project.dto';
 
 @CoreControllers({
   path: 'project',
@@ -26,10 +27,10 @@ export class ProjectController {
 
   @Auth()
   @AuthProject([ProjectRolePermissionType.READ_PROJECT])
-  @Get('detail-project/:id')
+  @Get('detail-project/:project_id')
   @HttpCode(HttpStatus.OK)
-  async getDetailProject(@Param('project_id') id: string) {
-    return await this.projectService.getDetailProject(+id);
+  async getDetailProject(@Param('project_id') projectId: string) {
+    return await this.projectService.getDetailProject(+projectId);
   }
 
   @Auth()
@@ -92,5 +93,24 @@ export class ProjectController {
   @HttpCode(HttpStatus.OK)
   createProject(@Body() body: CreateProjectDto) {
     return this.projectService.createProject(body);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.UPDATE_PROJECT])
+  @Patch(":projectId")
+  @HttpCode(HttpStatus.OK)
+  updateProject(
+    @Param("projectId", ParseIntPipe) projectId: number,
+    @Body() body: UpdateProjectDto
+  ) {
+    return this.projectService.updateProject(projectId, body);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.DELETE_PROJECT])
+  @Delete(":projectId")
+  @HttpCode(HttpStatus.OK)
+  deleteProject(@Param("projectId", ParseIntPipe) projectId: number) {
+    return this.projectService.deleteProject(projectId);
   }
 }

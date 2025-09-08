@@ -23,7 +23,7 @@ import { PermissionTypeOfSystem } from 'libs/utils/enum';
   tag: 'User',
 })
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   @Auth()
   @Get('me')
@@ -49,9 +49,7 @@ export class UserController {
   @Auth([PermissionTypeOfSystem.MANAGE_USERS])
   @Get()
   @HttpCode(HttpStatus.OK)
-  async getAllUser(
-    
-  ) {
+  async getAllUser() {
     return await this.userService.getAllUser();
   }
 
