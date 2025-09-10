@@ -53,7 +53,7 @@ export class ProjectService {
       where,
       orderBy: orderObject,
       skip: pagingParams.skip,
-      take: pagingParams.take,
+      take: pagingParams.pageSize,
       include: {
         creator: {
           select: { user_id: true, name: true, email: true }
@@ -167,7 +167,7 @@ export class ProjectService {
     return textTranslation;
   }
 
-  translationFileInProject(body: { filename: string, ext: string }) {
+  translationFileInProject(body: { project_id: number, filename: string, ext: string }) {
     const file = this.fileTranslationService.getPresignedUrl(body);
     return file;
   }

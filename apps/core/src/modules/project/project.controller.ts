@@ -52,7 +52,7 @@ export class ProjectController {
   @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
   @Post('translation-file-in-project')
   @HttpCode(HttpStatus.OK)
-  translationFileInProject(@Body() body: { filename: string, ext: string }) {
+  translationFileInProject(@Body() body: { project_id: number, filename: string, ext: string }) {
     return this.projectService.translationFileInProject(body);
   }
 
