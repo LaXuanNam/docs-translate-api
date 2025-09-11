@@ -37,7 +37,11 @@ export class UserService {
   }
 
   async getAllUser() {
-    return await this.prismaService.user.findMany({});
+    return await this.prismaService.user.findMany({
+      where: {
+        deleted_at: null
+      }
+    });
   }
 
   async getOneUser(userId: number) {
@@ -47,7 +51,7 @@ export class UserService {
         deleted_at: null
       }
     });
-    if(!user) {
+    if (!user) {
       throw new ApiException(
         ItemMessage.NOT_FOUND,
         HttpStatus.NOT_FOUND,
@@ -56,7 +60,7 @@ export class UserService {
     }
     return user;
   }
-  
+
   async createUser(dto: CreateUserDto) {
     const systemRole = await this.prismaService.systemRole.findFirst({
       where: {
@@ -82,7 +86,7 @@ export class UserService {
         }
       })
       return newUser;
-    } catch(error) {
+    } catch (error) {
       throw new ApiException(
         error.message,
         HttpStatus.BAD_REQUEST,
@@ -137,7 +141,7 @@ export class UserService {
         }
       })
       return updatedUser;
-    } catch(error) {
+    } catch (error) {
       throw new ApiException(
         `${ItemMessage.FAIL_UPDATE}: ${error.message}`,
         HttpStatus.BAD_REQUEST,
@@ -147,8 +151,6 @@ export class UserService {
   }
 
   async deleteUser(userId: number) {
-    const user = this.getOneUser(userId);
-
     try {
       const deletedUser = this.prismaService.user.update({
         where: {

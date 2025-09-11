@@ -15,12 +15,14 @@ import { Readable } from 'stream';
 import { EditFileTranslateDto } from './dto/edit-file-translation.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { UserDto } from '../users/dto/user.dto';
+import { TextTranslationService } from '../text-translation/text-translation.service';
 
 @Injectable()
 export class FileTranslationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coreConfigService: CoreConfigService,
+    private readonly textTranslationService: TextTranslationService
   ) { }
 
   async getPresignedUrl(body: { filename: string, ext: string }) {
@@ -80,8 +82,12 @@ export class FileTranslationService {
     }
     const buffer = Buffer.concat(chucks);
 
-    const source_lang_code = await this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } });
+    const source_lang_code = body.source_lang_id ? await this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }) : null;
     const target_lang_code = await this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } });
+
+    if (!source_lang_code && body.source_lang_id) throw new ApiException('source_lang not found', HttpStatus.NOT_FOUND, ErrorCode.INVALID_INPUT);
+    if (!target_lang_code) throw new ApiException('target_lang not found', HttpStatus.NOT_FOUND, ErrorCode.INVALID_INPUT);
+
     const reqId = crypto.randomUUID();
 
     const FormData = require('form-data');
@@ -103,13 +109,7 @@ export class FileTranslationService {
       });
       aiResult = aiRes.data;
 
-      const prompt = await this.prisma.prompt.create({
-        data: {
-          prompt_name: '',
-          prompt_text: body.prompt_text,
-          created_by: user_id
-        }
-      });
+      const dossier_id = body.dossier_id ? await this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } }) : null;
 
       task = await this.prisma.fileTranslationRequest.create({
         data: {
@@ -120,15 +120,14 @@ export class FileTranslationService {
           file_path: '',
           source_lang_id: body.source_lang_id,
           target_lang_id: body.target_lang_id,
-          prompt_id: prompt.prompt_id,
-          dossier_id: body.dossier_id,
+          dossier_id: dossier_id ? dossier_id.dossier_id : null,
           ai_model_id: body.ai_module_id,
           word_count: 0,
           status: body.status,
           progress: 0,
           size: body.size,
           req_id: aiResult.result.req_id,
-          expiresAt: null,
+          prompt_text: body.prompt_text || 'Translation',
         },
       });
     } catch (e) {
@@ -197,39 +196,14 @@ export class FileTranslationService {
   }
 
   async getListAll() {
-    const user = ContextProvider.getAuthUser<UserDto>();
-    const user_id = user.user_id;
-    const language = await this.prisma.language.findMany();
-    const dossier = await this.prisma.dossier.findMany({ where: { created_by: user_id, deleted_at: null } });
-    const aiModel = await this.prisma.aIModel.findMany({ where: { deleted_at: null } });
-
-    return {
-      language: language.map((item) => {
-        return {
-          language_id: item.language_id,
-          language_code: item.language_code,
-        }
-      }),
-      dossier: dossier.map((item) => {
-        return {
-          dossier_id: item.dossier_id,
-          dossier_name: item.dossier_name
-        }
-      }),
-      aiModel: aiModel.map((item) => {
-        return {
-          id: item.id,
-          name_model: item.name_model
-        }
-      })
-    };
+    return this.textTranslationService.getListAll();
   }
 
   async getAllFileUpload() {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
     const file = await this.prisma.fileTranslationRequest.findMany({
-      where: { created_by: user_id, deleted_at: null },
+      where: { created_by: user_id, deleted_at: null, status: { not: Status_file.ERROR } },
       include: {
         source_lang: true,
         target_lang: true,
@@ -243,7 +217,7 @@ export class FileTranslationService {
         translation_request_id: item.translation_request_id,
         file_name: item.file_name,
         file_path: item.file_path,
-        source_lang: item.source_lang.language_code,
+        source_lang: item.source_lang?.language_code,
         target_lang: item.target_lang.language_code,
         dossier_name: item.dossier?.dossier_name,
         aiModel_name: item.aIModel?.name_model,
@@ -287,7 +261,7 @@ export class FileTranslationService {
 
     let exportResdata;
     try {
-      const exportRes = await axios.post('http://172.16.16.252:5001/translate/export', {
+      const exportRes = await axios.post(`${this.coreConfigService.api.apiBaseUrlAiTranslation}/translate/export`, {
         file_name: 'translation-' + body.file_name,
         translated: body.translated,
         lang: body.lang,
@@ -311,7 +285,7 @@ export class FileTranslationService {
   }
 
   async showFile(id: number) {
-    const file = await this.prisma.fileTranslationRequest.findUnique({
+    const file = await this.prisma.fileTranslationRequest.findFirst({
       where: { translation_request_id: id, deleted_at: null },
     });
     if (!file) {
@@ -330,7 +304,7 @@ export class FileTranslationService {
   async deleteFile(id: number) {
     return await this.prisma.fileTranslationRequest.update({
       where: { translation_request_id: id },
-      data: { deleted_at: new Date() },
+      data: { deleted_at: new Date(), status: Status_file.ERROR },
     });
   }
 }

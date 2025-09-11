@@ -331,14 +331,14 @@ export class ProjectService {
     if (body.file_request_ids?.length) {
       await this.prismaService.fileTranslationRequest.updateMany({
         where: { translation_request_id: { in: body.file_request_ids } },
-        data: { project_id: project.project_id, status: Status_file.COMPLETED, expiresAt: null },
+        data: { project_id: project.project_id, status: Status_file.COMPLETED },
       });
     }
 
     if (body.text_request_ids?.length) {
       await this.prismaService.translationTextRequest.updateMany({
         where: { text_request_id: { in: body.text_request_ids } },
-        data: { project_id: project.project_id, status: Status_text.COMPLETED, expiresAt: null },
+        data: { project_id: project.project_id, status: Status_text.COMPLETED },
       });
     }
 

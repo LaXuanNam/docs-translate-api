@@ -20,7 +20,7 @@ export class CreateFileTranslationDto {
     file_name: string;
 
     @IsOptional()
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: 'Project ID',
         example: 5,
         type: Number
@@ -29,14 +29,15 @@ export class CreateFileTranslationDto {
     @IsPositive({ message: 'Project ID must be a positive number' })
     project_id?: number;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: 'Source language ID',
         example: 1,
         type: Number
     })
+    @IsOptional()
     @IsNumber({}, { message: 'Source language ID must be a number' })
     @IsPositive({ message: 'Source language ID must be a positive number' })
-    source_lang_id: number;
+    source_lang_id?: number;
 
     @ApiProperty({
         description: 'Target language ID',
@@ -53,7 +54,7 @@ export class CreateFileTranslationDto {
     })
     @IsOptional()
     @IsString({ message: 'Prompt text must be a string' })
-    prompt_text: string;
+    prompt_text?: string;
 
     @ApiPropertyOptional({
         description: 'Dossier ID (optional)',

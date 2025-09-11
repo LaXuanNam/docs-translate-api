@@ -9,10 +9,14 @@ import { User } from '@prisma/client';
 
 @Injectable()
 export class AIModelService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(private readonly prismaService: PrismaService) { }
 
   async getAll() {
-    return await this.prismaService.aIModel.findMany({});
+    return await this.prismaService.aIModel.findMany({
+      where: {
+        deleted_at: null,
+      },
+    });
   }
 
   async getOne(aIModelId: number) {

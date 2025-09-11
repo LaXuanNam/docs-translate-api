@@ -53,7 +53,6 @@ export class AuthService {
 
   async login(body: CoreUserLoginDto) {
     const user = await this.getUserByEmail(body.email);
-    console.log('login() with', user);
 
     if (!user) {
       throw new ApiException(

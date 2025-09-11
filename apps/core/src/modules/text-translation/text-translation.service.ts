@@ -23,23 +23,23 @@ export class TextTranslationService {
     const user_id = user.user_id;
 
     const [dossier, aiModel, sourceLang, targetLang] = await Promise.all([
-      this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } }),
-      this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } }),
-      this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }),
+      body.dossier_id ? this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } }) : Promise.resolve(null),
+      body.ai_module_id ? this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } }) : Promise.resolve(null),
+      body.source_lang_id ? this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }) : Promise.resolve(null),
       this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } }),
     ]);
 
-    if (!dossier || !aiModel || !sourceLang || !targetLang) {
+    if ((!dossier && body.dossier_id) || (!aiModel && body.ai_module_id) || (!sourceLang && body.source_lang_id) || !targetLang) {
       throw new NotFoundException('dossier or aiModel or source_lang or target_lang not found');
     }
-    if (!sourceLang.language_code || !targetLang.language_code) {
+    if ((!sourceLang?.language_code && body.source_lang_id) || !targetLang.language_code) {
       throw new BadRequestException('source/target language_code is missing');
     }
 
     const formData = require('form-data');
     const form = new formData();
-    form.append('plain_txt', body.text ?? '');
-    form.append('file_lang', sourceLang.language_code);
+    form.append('plain_txt', body.text || '');
+    form.append('file_lang', sourceLang?.language_code || 'auto');
     form.append('dest_lang', targetLang.language_code);
     if (body.prompt_text) form.append('custom_prompt', body.prompt_text);
 
@@ -65,33 +65,19 @@ export class TextTranslationService {
     }
 
     try {
-      await this.prisma.$transaction(async (tx) => {
-        const prompt = await tx.prompt.create({
-          data: {
-            prompt_name: body.prompt_text ? body.prompt_text.slice(0, 64) : 'translation_prompt',
-            prompt_text: body.prompt_text ?? '',
-            created_by: user_id,
-          },
-        });
-
-        await tx.translationTextRequest.create({
-          data: {
-            user_id,
-            source_lang_id: sourceLang.language_id,
-            target_lang_id: targetLang.language_id,
-            req_id: result.req_id,
-            source_text: body.text,
-            translated_text: result.text[0].translated,
-            project_id: body.project_id,
-            ai_model_id: aiModel.id,
-            prompt_id: prompt.prompt_id,
-            dossier_id: body.dossier_id,
-            status: Status_text.COMPLETED,
-            expiresAt: null,
-          },
-        });
-
-        return prompt;
+      await this.prisma.translationTextRequest.create({
+        data: {
+          user_id,
+          source_lang_id: sourceLang?.language_id ?? null,
+          target_lang_id: targetLang.language_id,
+          req_id: result.req_id,
+          source_text: body.text,
+          translated_text: result.text[0].translated,
+          project_id: body.project_id,
+          ai_model_id: aiModel?.id,
+          dossier_id: body.dossier_id,
+          status: Status_text.COMPLETED,
+        },
       });
 
       return { result, time_taken };
@@ -115,7 +101,15 @@ export class TextTranslationService {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
     const language = await this.prisma.language.findMany();
-    const dossier = await this.prisma.dossier.findMany({ where: { created_by: user_id } });
+    const dossier = await this.prisma.dossier.findMany({
+      where: {
+        OR: [
+          { DossierMember: { some: { user_id: user_id, deleted_at: null } } },
+          { created_by: user_id, }
+        ],
+        deleted_at: null,
+      }
+    });
     const aiModel = await this.prisma.aIModel.findMany();
 
     return {
@@ -159,7 +153,7 @@ export class TextTranslationService {
       return {
         text_request_id: item.text_request_id,
         req_id: item.req_id,
-        source_lang: item.source_lang.language_code,
+        source_lang: item.source_lang?.language_code,
         target_lang: item.target_lang.language_code,
         source_text: item.source_text,
         translated_text: item.translated_text,

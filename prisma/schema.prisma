@@ -293,7 +293,6 @@ model User {
   created_projects                  Project[]                @relation("CreatedProjects")
   system_roles                      SystemRole               @relation(fields: [system_role_id], references: [system_role_id])
   project_members                   ProjectMember[]
-  created_prompts                   Prompt[]                 @relation("CreatedPrompts")
   created_file_translation_requests FileTranslationRequest[] @relation("CreatedFileTranslationRequests")
   edited_file_translation_results   FileTranslationResult[]  @relation("EditedByFileTranslationResults")
   translation_text_requests         TranslationTextRequest[]
@@ -358,21 +357,6 @@ model Language {
   Setting                    Setting[]
 }
 
-// Lưu các prompt tuỳ chỉnh
-model Prompt {
-  prompt_id   Int       @id @default(autoincrement())
-  prompt_name String
-  prompt_text String
-  created_by  Int
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
-
-  creator                   User                     @relation("CreatedPrompts", fields: [created_by], references: [user_id])
-  file_translation_requests FileTranslationRequest[]
-  translation_text_requests TranslationTextRequest[]
-}
-
 // Lưu thông tin yêu cầu dịch file
 model FileTranslationRequest {
   translation_request_id Int         @id @default(autoincrement())
@@ -383,10 +367,10 @@ model FileTranslationRequest {
   file_name              String
   file_path              String
   size                   Int?
-  source_lang_id         Int
+  source_lang_id         Int?
   target_lang_id         Int
   dossier_id             Int?
-  prompt_id              Int?
+  prompt_text            String?
   ai_model_id            Int?
   word_count             Int
   status                 Status_file @default(DRAFT)
@@ -394,13 +378,11 @@ model FileTranslationRequest {
   created_at             DateTime    @default(now())
   updated_at             DateTime    @updatedAt
   deleted_at             DateTime?
-  expiresAt              DateTime?
 
   project     Project?                @relation(fields: [project_id], references: [project_id])
   creator     User                    @relation("CreatedFileTranslationRequests", fields: [created_by], references: [user_id])
-  source_lang Language                @relation("FileTranslationRequestSourceLang", fields: [source_lang_id], references: [language_id])
+  source_lang Language?               @relation("FileTranslationRequestSourceLang", fields: [source_lang_id], references: [language_id])
   target_lang Language                @relation("FileTranslationRequestTargetLang", fields: [target_lang_id], references: [language_id])
-  prompt      Prompt?                 @relation(fields: [prompt_id], references: [prompt_id])
   results     FileTranslationResult[]
   dossier     Dossier?                @relation(fields: [dossier_id], references: [dossier_id])
   aIModel     AIModel?                @relation(fields: [ai_model_id], references: [id])
@@ -432,10 +414,10 @@ model TranslationTextRequest {
   text_request_id Int         @id @default(autoincrement())
   project_id      Int?
   user_id         Int
-  source_lang_id  Int
+  source_lang_id  Int?
   target_lang_id  Int
   dossier_id      Int?
-  prompt_id       Int?
+  prompt_text     String?
   ai_model_id     Int?
   source_text     String
   translated_text String
@@ -444,15 +426,13 @@ model TranslationTextRequest {
   created_at      DateTime    @default(now())
   updated_at      DateTime    @updatedAt
   deleted_at      DateTime?
-  expiresAt       DateTime?
 
-  project     Project? @relation(fields: [project_id], references: [project_id])
-  user        User     @relation(fields: [user_id], references: [user_id])
-  source_lang Language @relation("TranslationTextRequestSourceLang", fields: [source_lang_id], references: [language_id])
-  target_lang Language @relation("TranslationTextRequestTargetLang", fields: [target_lang_id], references: [language_id])
-  prompt      Prompt?  @relation(fields: [prompt_id], references: [prompt_id])
-  dossier     Dossier? @relation(fields: [dossier_id], references: [dossier_id])
-  ai_model    AIModel? @relation(fields: [ai_model_id], references: [id])
+  project     Project?  @relation(fields: [project_id], references: [project_id])
+  user        User      @relation(fields: [user_id], references: [user_id])
+  source_lang Language? @relation("TranslationTextRequestSourceLang", fields: [source_lang_id], references: [language_id])
+  target_lang Language  @relation("TranslationTextRequestTargetLang", fields: [target_lang_id], references: [language_id])
+  dossier     Dossier?  @relation(fields: [dossier_id], references: [dossier_id])
+  ai_model    AIModel?  @relation(fields: [ai_model_id], references: [id])
 }
 
 // quản lý từ điển người dùng
@@ -538,7 +518,6 @@ model Dossier {
   tone                Tone            @default(PROFESSIONAL)
   formality           Formality       @default(FORMAL)
   custom_instructions String?
-  isDefault           Boolean         @default(false)
   created_by          Int
   created_at          DateTime        @default(now())
   updated_at          DateTime        @updatedAt
@@ -559,6 +538,7 @@ model DossierMember {
   dossier_id        Int
   user_id           Int
   dossier_role_id   Int
+  isDefault         Boolean   @default(false)
   created_at        DateTime  @default(now())
   updated_at        DateTime  @updatedAt
   deleted_at        DateTime?

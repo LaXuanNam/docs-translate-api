@@ -75,7 +75,6 @@ export class DossierService {
         translationTextRequest: { select: { text_request_id: true } },
         fileTranslationRequest: { select: { translation_request_id: true } },
         updated_at: true,
-        isDefault: true,
         created_by: true,
         DossierMember: {
           where: {
@@ -84,6 +83,8 @@ export class DossierService {
           },
           select: {
             dossier_member_id: true,
+            user_id: true,
+            isDefault: true,
             dossier_role: {
               select: { role_type: true, }
             }
@@ -117,7 +118,7 @@ export class DossierService {
         tmCount: item.dossier_tms.length,
         usageCount: (item.translationTextRequest?.length || 0) + (item.fileTranslationRequest?.length || 0),
         updatedAt: item.updated_at,
-        isDefault: item.isDefault,
+        isDefault: item.DossierMember.some(m => m.user_id === user_id && m.isDefault),
         createdBy: item.created_by,
         role: myRole,
         count_view: roleCount.VIEWER,
@@ -133,6 +134,9 @@ export class DossierService {
     const user = ContextProvider.getAuthUser<UserDto>();
     const user_id = user.user_id;
 
+    const dossierRole = await this.prismaService.dossierRole.findFirst({ where: { role_type: DossierRoleType.OWNER } });
+    if (!dossierRole) throw new BadRequestException('Dossier role OWNER not found');
+
     const dossier = await this.prismaService.dossier.create({
       data: {
         dossier_name: body.dossier_name,
@@ -143,21 +147,18 @@ export class DossierService {
         tone: body.tone,
         formality: body.formality,
         custom_instructions: body.custom_instructions,
-        isDefault: !!body.isDefault,
         created_by: user_id,
+        DossierMember: { create: { dossier_role_id: dossierRole?.dossier_role_id, user_id, isDefault: body.isDefault } },
       },
     });
 
     if (body.isDefault) {
-      await this.prismaService.dossier.updateMany({
+      await this.prismaService.dossierMember.updateMany({
         where: {
           dossier_id: { not: dossier.dossier_id },
-          created_by: user_id,
+          user_id,
           isDefault: true,
           deleted_at: null,
-          DossierMember: {
-            some: { user_id, deleted_at: null }
-          }
         },
         data: { isDefault: false },
       });
@@ -305,7 +306,6 @@ export class DossierService {
         target_lang: { select: { language_code: true } },
         tone: true,
         formality: true,
-        isDefault: true,
         translationTextRequest: { select: { text_request_id: true } },
         fileTranslationRequest: { select: { translation_request_id: true } },
         custom_instructions: true,
@@ -344,6 +344,7 @@ export class DossierService {
           },
           select: {
             dossier_member_id: true,
+            isDefault: true,
             dossier_role: {
               select: { role_type: true, }
             },
@@ -374,28 +375,18 @@ export class DossierService {
         tone: body.tone,
         formality: body.formality,
         custom_instructions: body.custom_instructions,
-        isDefault: !!body.isDefault,
+        DossierMember: { updateMany: { where: { user_id }, data: { isDefault: body.isDefault } } },
         updated_at: new Date(),
       },
     });
 
     if (body.isDefault) {
-      await this.prismaService.dossier.updateMany({
+      await this.prismaService.dossierMember.updateMany({
         where: {
           dossier_id: { not: id },
+          user_id,
           isDefault: true,
           deleted_at: null,
-          OR: [
-            { created_by: user_id, },
-            {
-              DossierMember: {
-                some: {
-                  user_id,
-                  deleted_at: null
-                }
-              }
-            }
-          ]
         },
         data: { isDefault: false },
       });

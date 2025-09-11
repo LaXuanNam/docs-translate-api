@@ -22,14 +22,15 @@ export class TextTranslationDto {
     @IsNotEmpty({ message: "Text is required" })
     text: string;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: "Source language ID",
         example: 1,
         type: Number
     })
+    @IsOptional()
     @IsPositive({ message: "Source language ID must be a positive number" })
     @IsNumber({}, { message: "Source language ID must be a number" })
-    source_lang_id: number;
+    source_lang_id?: number;
 
     @ApiProperty({
         description: "Target language ID",
@@ -40,33 +41,36 @@ export class TextTranslationDto {
     @IsNumber({}, { message: "Target language ID must be a number" })
     target_lang_id: number;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: "Dossier ID",
         example: 2,
         type: Number
     })
+    @IsOptional()
     @IsPositive({ message: "Dossier ID must be a positive number" })
     @IsNumber({}, { message: "Dossier ID must be a number" })
-    dossier_id: number;
+    dossier_id?: number;
 
     @ApiProperty({
         description: "AI module ID",
         example: 1,
         type: Number
     })
+    @IsOptional()
     @IsPositive({ message: "AI module ID must be a positive number" })
     @IsNumber({}, { message: "AI module ID must be a number" })
-    ai_module_id: number;
+    ai_module_id?: number;
 
-    @ApiProperty({
+    @ApiPropertyOptional({
         description: "Prompt for translation",
         example: "Dịch text",
         type: String
     })
+    @IsOptional()
     @IsString({ message: "Prompt text must be a string" })
     @IsNotEmpty({ message: "Prompt text is required" })
     @MaxLength(1000, { message: "Prompt text must be at most 1000 characters" })
-    prompt_text: string;
+    prompt_text?: string;
 
     @ApiPropertyOptional({
         description: "Translation status",

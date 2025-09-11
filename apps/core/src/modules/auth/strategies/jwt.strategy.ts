@@ -19,13 +19,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(args: { user_id: number; role: SystemRole; type: TokenType }) {
+  async validate(args: { user_id: number; email: string; role: SystemRole; type: TokenType }) {
     if (args.type !== TokenType.ACCESS_TOKEN) {
       throw new ApiException('Unauthorize', HttpStatus.UNAUTHORIZED);
     }
 
     const user = await this.prismaService.user.findFirst({
-      where: { user_id: args.user_id, status: Status.ACTIVE },
+      where: { user_id: args.user_id, email: args.email, status: Status.ACTIVE, deleted_at: null },
       include: {
         system_roles: {
           include: {
