@@ -87,7 +87,7 @@ export class TranslationMemoryController {
     }
 
     @Auth([PermissionTypeOfSystem.UPDATE_TRANSLATION_MEMORY])
-    @Post(":translationMemoryId/translations")
+    @Post("translations/:translationMemoryId")
     @HttpCode(HttpStatus.OK)
     async create_TMEntry(
         @Param('translationMemoryId', ParseIntPipe) translationMemoryId: number,

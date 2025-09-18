@@ -12,7 +12,7 @@ import { ErrorCode, ItemMessage, Status_file, Status_text } from 'libs/utils/enu
 import { CreateProjectDto } from '../dto/create-project.dto';
 import { getAllProjectDto } from '../dto/get-all-project.dto';
 import { assignPaging, returnPaging } from 'libs/utils/helpers';
-import { User } from '@prisma/client';
+import { Prisma, User } from '@prisma/client';
 import { UpdateProjectDto } from '../dto/update-project.dto';
 
 @Injectable()
@@ -59,6 +59,7 @@ export class ProjectService {
           select: { user_id: true, name: true, email: true }
         },
         project_members: {
+          where: { deleted_at: null },
           select: { user_id: true, project_role: { select: { role_type: true } } }
         },
         file_translation_requests: {
@@ -113,6 +114,9 @@ export class ProjectService {
           select: { user_id: true, name: true, email: true }
         },
         project_members: {
+          where: {
+            deleted_at: null
+          },
           select: {
             user: { select: { user_id: true, name: true, email: true } },
             project_role: { select: { role_type: true } }
@@ -190,6 +194,44 @@ export class ProjectService {
     })
     if (!project_role) {
       throw new ApiException('project_role not found', HttpStatus.NOT_FOUND, ErrorCode.INVALID_INPUT);
+    }
+
+    const userDeletedBefore = await this.prismaService.projectMember.findFirst({
+      where: {
+        project_id: body.project_id,
+        user_id: user.user_id,
+        deleted_at: { not: null },
+      }
+    })
+    if (userDeletedBefore) {
+      const updatedMember = await this.prismaService.projectMember.update({
+        where: {
+          project_id_user_id: {
+            project_id: body.project_id,
+            user_id: user.user_id,
+          }
+        },
+        data: {
+          deleted_at: null,
+          project_role_id: project_role.project_role_id,
+        },
+        select: {
+          project_id: true,
+          user: {
+            select: {
+              user_id: true,
+              name: true,
+              email: true,
+            }
+          },
+          project_role: {
+            select: {
+              role_type: true,
+            }
+          }
+        }
+      })
+      return updatedMember;
     }
 
     const member = await this.prismaService.projectMember.create({
@@ -430,5 +472,30 @@ export class ProjectService {
         ErrorCode.INVALID_INPUT
       )
     }
+  }
+
+  async getUsersNotInProject(projectId: number, search: string = "") {
+    const s = search.trim();
+    const where: Prisma.UserWhereInput = {
+      deleted_at: null,
+      NOT: {
+        project_members: {
+          some: {
+            project_id: projectId,
+            deleted_at: null,
+          },
+        },
+      },
+      ...(s
+        ? {
+          email: { contains: s, mode: Prisma.QueryMode.insensitive }
+        }
+        : {}),
+    };
+    return this.prismaService.user.findMany({
+      where,
+      select: { user_id: true, name: true, email: true },
+      orderBy: { created_at: 'desc' },
+    });
   }
 }

@@ -14,10 +14,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// enum Role {
-//   ADMIN
-//   USER
-// }
+enum RoleOfSystem {
+  ADMIN
+  USER
+}
 
 // model User {
 //   id        BigInt   @id @default(autoincrement())
@@ -206,8 +206,8 @@ enum DossierPermissionType {
 }
 
 model SystemRole {
-  system_role_id Int    @id @default(autoincrement())
-  role_name      String
+  system_role_id Int          @id @default(autoincrement())
+  role_name      RoleOfSystem
 
   users                   User[]
   system_role_permissions SystemRolePermission[]

@@ -30,7 +30,7 @@ export class ProjectPermissionGuard implements CanActivate {
     const project_id = +request.params.project_id || +request.body.project_id;
 
     if (!user || !project_id) {
-      throw new ForbiddenException('Missing user or project context');
+      throw new ForbiddenException(`Missing user or project context ${user} and ${project_id}`);
     }
 
     const member = await this.prisma.projectMember.findFirst({

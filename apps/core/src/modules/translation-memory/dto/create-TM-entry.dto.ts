@@ -24,5 +24,5 @@ export class CreateTranslationMemoryEntryDto {
     })
     @IsOptional()
     @IsPositive()
-    project_id: number
+    project_id?: number
 }

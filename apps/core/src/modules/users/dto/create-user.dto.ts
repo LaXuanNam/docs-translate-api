@@ -1,4 +1,5 @@
-import { IsEmail, IsNotEmpty, IsString } from "class-validator";
+import { IsEmail, IsEnum, IsNotEmpty, IsString } from "class-validator";
+import { RoleOfSystem } from '@prisma/client';
 
 export class CreateUserDto {
     @IsNotEmpty()
@@ -10,6 +11,6 @@ export class CreateUserDto {
     email: string;
 
     @IsNotEmpty()
-    @IsString()
-    role_name: string;
+    @IsEnum(RoleOfSystem, { message: "role_name must be 'USER' or 'ADMIN'" })
+    role_name: RoleOfSystem;
 }

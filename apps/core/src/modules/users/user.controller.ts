@@ -46,6 +46,13 @@ export class UserController {
     return await this.userService.getUserInfo();
   }
 
+  @Auth()
+  @Get('roles')
+  @HttpCode(HttpStatus.OK)
+  async getAllRoles() {
+    return await this.userService.getAllRoles();
+  }
+
   @Auth([PermissionTypeOfSystem.MANAGE_USERS])
   @Get()
   @HttpCode(HttpStatus.OK)

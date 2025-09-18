@@ -97,10 +97,10 @@ export class ProjectController {
 
   @Auth()
   @AuthProject([ProjectRolePermissionType.UPDATE_PROJECT])
-  @Patch(":projectId")
+  @Patch(":project_id")
   @HttpCode(HttpStatus.OK)
   updateProject(
-    @Param("projectId", ParseIntPipe) projectId: number,
+    @Param("project_id", ParseIntPipe) projectId: number,
     @Body() body: UpdateProjectDto
   ) {
     return this.projectService.updateProject(projectId, body);
@@ -108,9 +108,20 @@ export class ProjectController {
 
   @Auth()
   @AuthProject([ProjectRolePermissionType.DELETE_PROJECT])
-  @Delete(":projectId")
+  @Delete(":project_id")
   @HttpCode(HttpStatus.OK)
-  deleteProject(@Param("projectId", ParseIntPipe) projectId: number) {
+  deleteProject(@Param("project_id", ParseIntPipe) projectId: number) {
     return this.projectService.deleteProject(projectId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.ADD_MEMBER, ProjectRolePermissionType.UPDATE_PROJECT])
+  @Get("user-not-in-project/:project_id")
+  @HttpCode(HttpStatus.OK)
+  getUsersNotInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+    @Query("search") search: string,
+  ) {
+    return this.projectService.getUsersNotInProject(projectId, search);
   }
 }

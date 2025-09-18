@@ -36,6 +36,11 @@ export class UserService {
     // });
   }
 
+  async getAllRoles() {
+    const roles = await this.prismaService.systemRole.findMany({});
+    return roles;
+  }
+
   async getAllUser() {
     return await this.prismaService.user.findMany({
       where: {
@@ -62,36 +67,91 @@ export class UserService {
   }
 
   async createUser(dto: CreateUserDto) {
+    const email = dto.email?.trim().toLowerCase();
+    const name = dto.name?.trim();
+
+    if (!email || !name || !dto.role_name?.trim()) {
+      throw new ApiException(
+        'Missing required fields: name, email, role_name',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_INPUT
+      );
+    }
+
     const systemRole = await this.prismaService.systemRole.findFirst({
-      where: {
-        role_name: dto.role_name,
-      },
-      select: { system_role_id: true }
+      where: { role_name: dto.role_name },
+      select: { system_role_id: true },
     });
+
     if (!systemRole) {
       throw new ApiException(
         ItemMessage.NOT_FOUND,
         HttpStatus.NOT_FOUND,
         ErrorCode.INVALID_INPUT
-      )
+      );
     }
 
     try {
-      const newUser = await this.prismaService.user.create({
-        data: {
-          system_role_id: systemRole.system_role_id,
-          name: dto.name,
-          email: dto.email,
-          status: Status.ACTIVE
-        }
-      })
-      return newUser;
-    } catch (error) {
+      const existingUser = await this.prismaService.user.findFirst({
+        where: { email },
+        select: {
+          user_id: true,
+          deleted_at: true,
+        },
+      });
+
+      if (!existingUser) {
+        const createdUser = await this.prismaService.user.create({
+          data: {
+            system_role_id: systemRole.system_role_id,
+            name,
+            email,
+            status: Status.ACTIVE,
+          },
+          select: {
+            user_id: true,
+            name: true,
+            email: true,
+            status: true,
+            system_role_id: true,
+            created_at: true,
+          },
+        });
+        return createdUser;
+      }
+
+      if (existingUser.deleted_at) {
+        const updated = await this.prismaService.user.update({
+          where: { user_id: existingUser.user_id },
+          data: {
+            deleted_at: null,
+            name,
+            status: Status.ACTIVE,
+            system_role_id: systemRole.system_role_id,
+          },
+          select: {
+            user_id: true,
+            name: true,
+            email: true,
+            status: true,
+            system_role_id: true,
+            updated_at: true,
+          },
+        });
+        return updated;
+      } else {
+        throw new ApiException(
+          'Email already exists.',
+          HttpStatus.CONFLICT,
+          ErrorCode.INVALID_INPUT
+        );
+      }
+    } catch (err: any) {
       throw new ApiException(
-        error.message,
+        `Error creating user: ${err.message || String(err)}`,
         HttpStatus.BAD_REQUEST,
         ErrorCode.INVALID_INPUT
-      )
+      );
     }
   }
 
