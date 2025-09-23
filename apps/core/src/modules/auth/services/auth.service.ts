@@ -19,7 +19,7 @@ export class AuthService {
   ) { }
 
   async getUserByEmail(email: string) {
-    return this.prismaService.user.findFirst({ where: { email } });
+    return this.prismaService.user.findFirst({ where: { email, status: Status_user.ACTIVE, deleted_at: null } });
   }
   async register(
     body: CoreUserRegisterDto,

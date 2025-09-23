@@ -30,6 +30,69 @@ export type WeatherData = {
 };
 
 export type Segment = {
+  key: string;
   original: string;
   translated: string;
 };
+
+export type SegmentPDF = {
+  key: string;
+  original: {
+    type: string;
+    text: string;
+    page_idx: number;
+  };
+  translated: {
+    type: string;
+    text: string;
+    page_idx: number;
+  };
+}
+
+export type AnySeg = Segment | SegmentPDF;
+
+export type AiTestResult = {
+  ok: boolean;
+  provider: string;
+  name_model: string;
+  custom_endPoint: string;
+  status: number;
+  latencyMs: number;
+  sampleOutput?: string;
+  error?: { code?: string; message: string };
+};
+
+export type TranslateTextArgs = {
+  apiKey: string;
+  name_model: string;
+  custom_endPoint?: string;
+  text: string;
+  sourceLang?: string;
+  targetLang: string;
+  glossary?: Record<string, string>;
+  prompt_text?: string;
+  temperature?: number;
+  top_p?: number;
+  max_token?: number;
+};
+
+export type TranslateResult = {
+  translated_text: string;
+  raw?: any;
+};
+
+export interface TranslateFileArgs {
+  apiKey: string;
+  name_model: string;
+  custom_endPoint?: string;
+  buffer: Buffer;
+  filename: string;
+  mimeType: 'application/pdf';
+  sourceLang?: string;
+  targetLang: string;
+  translation_memory?: Record<string, string>;
+  prompt_text?: string;
+  temperature?: number;
+  top_p?: number;
+  max_token?: number;
+}

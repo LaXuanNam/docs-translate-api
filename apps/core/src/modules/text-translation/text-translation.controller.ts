@@ -62,7 +62,7 @@ export class TextTranslationController {
   @Auth()
   @Post('export-docx')
   @HttpCode(HttpStatus.OK)
-  exportDocx(@Body('text') text: string, @Res() res: Response) {
-    return this.textTranslationService.exportDocx(text, res);
+  exportDocx(@Body('text') text: string) {
+    return this.textTranslationService.exportDocx(text);
   }
 }

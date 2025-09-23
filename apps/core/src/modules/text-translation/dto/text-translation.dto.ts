@@ -80,4 +80,14 @@ export class TextTranslationDto {
     @IsOptional()
     @IsEnum(Status_text, { message: "Invalid status" })
     status?: Status_text;
+
+    @ApiPropertyOptional({
+        description: "Project description",
+        example: "This project is for translating technical manuals and user guides.",
+        type: String
+    })
+    @IsOptional()
+    @IsString({ message: "Description must be a string" })
+    @IsNotEmpty({ message: "Description is required" })
+    description?: string;
 }

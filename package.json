@@ -68,6 +68,7 @@
     "libphonenumber-js": "^1.11.8",
     "lodash": "^4.17.21",
     "luxon": "^3.5.0",
+    "mammoth": "^1.11.0",
     "multer": "^2.0.1",
     "nestjs-cls": "^4.4.1",
     "passport": "^0.7.0",

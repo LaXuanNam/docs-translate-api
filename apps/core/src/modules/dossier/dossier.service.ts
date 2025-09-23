@@ -310,20 +310,20 @@ export class DossierService {
         fileTranslationRequest: { select: { translation_request_id: true } },
         custom_instructions: true,
         dossier_glossaries: {
-          where: { deleted_at: null },
+          where: { deleted_at: null, glossary: { is: { deleted_at: null } } },
           select: {
             glossary: {
               select: {
                 glossary_id: true,
                 glossary_name: true,
                 category: true,
-                _count: { select: { user_glossaries_entries: true } }
+                _count: { select: { user_glossaries_entries: { where: { deleted_at: null } } } }
               }
             }
           }
         },
         dossier_tms: {
-          where: { deleted_at: null },
+          where: { deleted_at: null, translation_memory: { is: { deleted_at: null } } },
           select: {
             translation_memory: {
               select: {
@@ -331,7 +331,7 @@ export class DossierService {
                 tm_name: true,
                 source_lang: { select: { language_code: true } },
                 target_lang: { select: { language_code: true } },
-                _count: { select: { entries: true } }
+                _count: { select: { entries: { where: { deleted_at: null } } } }
               }
             }
           }

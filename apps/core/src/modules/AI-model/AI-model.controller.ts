@@ -12,7 +12,7 @@ import { PermissionTypeOfSystem } from "libs/utils/enum";
     tag: "AI Model"
 })
 export class AIModelController {
-    constructor(private readonly aIModelService: AIModelService) {}
+    constructor(private readonly aIModelService: AIModelService) { }
 
     @Auth([PermissionTypeOfSystem.READ_AI_MODELS])
     @Get()
@@ -56,5 +56,12 @@ export class AIModelController {
         @Param('aIModelId', ParseIntPipe) aIModelId: number,
     ) {
         return this.aIModelService.deleteItem(aIModelId);
+    }
+
+    @Auth([PermissionTypeOfSystem.CREATE_AI_MODELS])
+    @Post('test-connection/:aIModelId')
+    @HttpCode(HttpStatus.OK)
+    testConnection(@Param('aIModelId', ParseIntPipe) aIModelId: number) {
+        return this.aIModelService.testConnection(aIModelId);
     }
 }

@@ -4,12 +4,16 @@ import { CreateAIModelDto } from './dto/create-AI-model.dto';
 import { UpdateAIModelDto } from './dto/update-AI-model.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { ApiException } from 'libs/utils/exception';
-import { ErrorCode, ItemMessage } from 'libs/utils/enum';
+import { AIModelProvider, ErrorCode, ItemMessage } from 'libs/utils/enum';
 import { User } from '@prisma/client';
+import { AiProviderFactory } from './providers/provider-factory';
 
 @Injectable()
 export class AIModelService {
-  constructor(private readonly prismaService: PrismaService) { }
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly factory: AiProviderFactory
+  ) { }
 
   async getAll() {
     return await this.prismaService.aIModel.findMany({
@@ -116,5 +120,56 @@ export class AIModelService {
         ErrorCode.INVALID_INPUT,
       );
     }
+  }
+
+  async testConnection(aIModelId: number) {
+    const AIModel = await this.prismaService.aIModel.findFirst({
+      where: {
+        id: aIModelId,
+        deleted_at: null,
+      },
+    });
+    if (!AIModel) {
+      throw new ApiException(
+        ItemMessage.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT,
+      );
+    }
+
+    const tester = this.factory.get(AIModel.provider as AIModelProvider);
+    const testConnection = await tester.testConnection({
+      name_model: AIModel.name_model,
+      provider: AIModel.provider as AIModelProvider,
+      api_key: AIModel.api_key,
+      custom_endPoint: AIModel.custom_endPoint as string,
+      max_token: AIModel.max_token,
+      temperature: AIModel.temperature,
+      top_p: AIModel.top_p,
+    });
+
+    if (testConnection.ok) {
+      await this.prismaService.aIModel.update({
+        where: {
+          id: aIModelId,
+          deleted_at: null,
+        },
+        data: {
+          last_connect: new Date(),
+        },
+      })
+    } else {
+      await this.prismaService.aIModel.update({
+        where: {
+          id: aIModelId,
+          deleted_at: null,
+        },
+        data: {
+          last_connect: null,
+        },
+      })
+    }
+
+    return testConnection;
   }
 }

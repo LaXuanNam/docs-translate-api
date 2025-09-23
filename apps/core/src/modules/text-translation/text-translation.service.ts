@@ -1,21 +1,26 @@
-import { BadRequestException, HttpStatus, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import axios from 'axios';
 import { ApiException } from 'libs/utils/exception';
-import { ErrorCode, Status_text } from 'libs/utils/enum';
+import { AIModelProvider, ErrorCode, Status_text } from 'libs/utils/enum';
 import { UserDto } from '../users/dto/user.dto';
 import { ContextProvider } from 'libs/utils/providers/context.provider';
 import { TextTranslationDto } from './dto/text-translation.dto';
-import { Response } from 'express';
-import { Document, Packer, Paragraph, TextRun } from 'docx';
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 import { CoreConfigService } from '../config/core-config.service';
 import { Prisma } from '@prisma/client';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { AiProviderFactory } from '../AI-model/providers/provider-factory';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class TextTranslationService {
   constructor(
+    @Inject('S3_CLIENT') private readonly s3Client: S3Client,
     private readonly prisma: PrismaService,
-    private readonly configService: CoreConfigService
+    private readonly configService: CoreConfigService,
+    private readonly aiFactory: AiProviderFactory
   ) { }
 
   async translationText(body: TextTranslationDto) {
@@ -23,7 +28,25 @@ export class TextTranslationService {
     const user_id = user.user_id;
 
     const [dossier, aiModel, sourceLang, targetLang] = await Promise.all([
-      body.dossier_id ? this.prisma.dossier.findUnique({ where: { dossier_id: body.dossier_id } }) : Promise.resolve(null),
+      body.dossier_id ? this.prisma.dossier.findUnique({
+        where: { dossier_id: body.dossier_id },
+        select: {
+          dossier_id: true,
+          dossier_glossaries: {
+            where: { deleted_at: null },
+            select: {
+              glossary: {
+                select: {
+                  user_glossaries_entries: {
+                    where: { deleted_at: null },
+                    select: { entry_id: true, original_term: true, translated_term: true }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }) : Promise.resolve(null),
       body.ai_module_id ? this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } }) : Promise.resolve(null),
       body.source_lang_id ? this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }) : Promise.resolve(null),
       this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } }),
@@ -36,30 +59,71 @@ export class TextTranslationService {
       throw new BadRequestException('source/target language_code is missing');
     }
 
-    const formData = require('form-data');
-    const form = new formData();
-    form.append('plain_txt', body.text || '');
-    form.append('file_lang', sourceLang?.language_code || 'auto');
-    form.append('dest_lang', targetLang.language_code);
-    if (body.prompt_text) form.append('custom_prompt', body.prompt_text);
+    const glossary: Record<string, string> = Object.fromEntries(
+      (dossier?.dossier_glossaries ?? [])
+        .flatMap(item => item.glossary.user_glossaries_entries ?? [])
+        .map(item => [item.original_term, item.translated_term] as const)
+    );
 
+    let result: any;
     let aiRes: any;
-    try {
-      aiRes = await axios.post(
-        `${this.configService.api.apiBaseUrlAiTranslation}/translate/preview`,
-        form,
-        { headers: form.getHeaders(), maxContentLength: Infinity, maxBodyLength: Infinity }
-      );
-    } catch (e: any) {
-      const status = e?.response?.status;
-      if (status) {
-        throw new ServiceUnavailableException(`AI translation service error: ${status}`);
+    let time_taken;
+
+    if (aiModel) {
+      const t0 = Date.now();
+      const provider = aiModel.provider as AIModelProvider || '';
+      const name_model = aiModel.name_model;
+      const apiKey = aiModel.api_key;
+      const custom_endPoint = aiModel.custom_endPoint || '';
+
+      const translator = this.aiFactory.get(provider);
+      const out = await translator.translateText({
+        apiKey,
+        name_model,
+        custom_endPoint,
+        text: body.text || '',
+        sourceLang: sourceLang?.language_code || 'auto',
+        targetLang: targetLang.language_code,
+        glossary,
+        prompt_text: body.prompt_text,
+        temperature: Number(aiModel.temperature ?? 0.2),
+        top_p: Number(aiModel.top_p ?? 0.9),
+        max_token: Number(aiModel.max_token ?? 512),
+      });
+
+      result = {
+        req_id: randomUUID(),
+        text: [{ translated: out.translated_text }],
+      };
+      time_taken = Date.now() - t0;
+    }
+    else {
+      const formData = require('form-data');
+      const form = new formData();
+      form.append('plain_txt', body.text ?? '');
+      form.append('dictionary', JSON.stringify(glossary) ?? {});
+      form.append('file_lang', sourceLang?.language_code ?? 'auto');
+      form.append('dest_lang', targetLang.language_code);
+      if (body.prompt_text) form.append('custom_prompt', body.prompt_text);
+      if (body.description) form.append('project_describe', body.description);
+
+      try {
+        aiRes = await axios.post(
+          `${this.configService.api.apiBaseUrlAiTranslation}/translate/preview`,
+          form,
+          { headers: form.getHeaders(), maxContentLength: Infinity, maxBodyLength: Infinity }
+        );
+      } catch (e: any) {
+        const status = e?.response?.status;
+        if (status) {
+          throw new ServiceUnavailableException(`AI translation service error: ${status}`);
+        }
+        throw new ServiceUnavailableException('AI translation service unreachable');
       }
-      throw new ServiceUnavailableException('AI translation service unreachable');
+      result = aiRes?.data?.result;
+      time_taken = aiRes?.data?.time_taken;
     }
 
-    const result = aiRes?.data?.result;
-    const time_taken = aiRes?.data?.time_taken;
     if (!result || !result.req_id || !Array.isArray(result.text) || !result.text[0]?.translated) {
       throw new ServiceUnavailableException('AI response malformed');
     }
@@ -75,7 +139,7 @@ export class TextTranslationService {
           translated_text: result.text[0].translated,
           project_id: body.project_id,
           ai_model_id: aiModel?.id,
-          dossier_id: body.dossier_id,
+          dossier_id: dossier?.dossier_id,
           status: Status_text.COMPLETED,
         },
       });
@@ -185,27 +249,67 @@ export class TextTranslationService {
     });
   }
 
-  async exportDocx(text: string, res: Response) {
-    const doc = new Document({
-      sections: [
-        {
-          children: [
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: text || '',
-                  size: 28,
-                }),
-              ],
-            }),
-          ],
-        },
-      ],
-    });
-    const buffer = await Packer.toBuffer(doc);
-    const fileName = `translation_${Date.now()}.docx`;
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    res.send(buffer);
+  async exportDocx(text: string) {
+    try {
+      if (!text || !text.trim()) {
+        throw new Error("Text is required");
+      }
+
+      const lines = text.split(/\r?\n/);
+      const paragraphs: Paragraph[] = lines.map(
+        (line) =>
+          new Paragraph({
+            children: [new TextRun({ text: line, size: 28 })],
+          })
+      );
+
+      const doc = new Document({
+        sections: [
+          {
+            children: [
+              ...paragraphs,
+            ],
+          },
+        ],
+      });
+
+      const buffer = await Packer.toBuffer(doc);
+
+      const fileName = `Translation-text-${Date.now()}.docx`;
+      const s3Key = `exports/${fileName}`;
+
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.configService.aws.awsBucket,
+          Key: s3Key,
+          Body: buffer,
+          ContentType:
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        })
+      );
+
+      const signedUrl = await getSignedUrl(
+        this.s3Client,
+        new GetObjectCommand({
+          Bucket: this.configService.aws.awsBucket,
+          Key: s3Key,
+          ResponseContentType:
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          ResponseContentDisposition: `attachment; filename="${fileName}"`,
+        }),
+        { expiresIn: 3600 }
+      );
+
+      return {
+        message: `Successfully uploaded file to S3 key: ${s3Key}`,
+        signedUrl,
+      };
+    } catch (error: any) {
+      throw new ApiException(
+        error?.message || "Export failed",
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_INPUT
+      );
+    }
   }
 }

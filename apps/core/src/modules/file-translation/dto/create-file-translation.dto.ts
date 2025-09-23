@@ -91,4 +91,14 @@ export class CreateFileTranslationDto {
     @IsOptional()
     @IsEnum(Status_file, { message: 'Invalid status' })
     status?: Status_file;
+
+    @ApiPropertyOptional({
+        description: "Project description",
+        example: "This project is for translating technical manuals and user guides.",
+        type: String
+    })
+    @IsOptional()
+    @IsString({ message: "Description must be a string" })
+    @IsNotEmpty({ message: "Description is required" })
+    description?: string;
 }
