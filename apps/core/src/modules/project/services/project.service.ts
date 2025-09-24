@@ -498,4 +498,294 @@ export class ProjectService {
       orderBy: { created_at: 'desc' },
     });
   }
+
+  async getAllFileUploadedInProject(projectId: number) {
+    const files = await this.prismaService.fileTranslationRequest.findMany({
+      where: {
+        project_id: projectId,
+        deleted_at: null,
+      },
+      include: {
+        results: {
+          select: {
+            translation_result_id: true,
+            translation_request_id: true,
+            segment_order: true,
+            source_text: true,
+            translated_text: true,
+            is_edited: true,
+            edited_by: true,
+            deleted_at: true,
+          }
+        },
+        source_lang: {
+          select: {
+            language_code: true,
+          }
+        },
+        target_lang: {
+          select: {
+            language_code: true,
+          }
+        },
+        creator: {
+          select: {
+            name: true,
+          }
+        }
+      }
+    })
+    return files;
+  }
+
+  async getOneFileUploadedInProject(projectId: number, fileId: number) {
+    // Nhằm kiểm tra file đấy phải trong project đó mới xóa được
+    const existFile = await this.prismaService.fileTranslationRequest.findFirst({
+      where: {
+        project_id: projectId,
+        translation_request_id: fileId,
+      }
+    });
+    if (!existFile) {
+      throw new ApiException(
+        `File is not exist in this project`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+
+    try {
+      const file = await this.prismaService.fileTranslationRequest.findFirst({
+        where: {
+          translation_request_id: fileId,
+          deleted_at: null,
+        },
+        select: {
+          translation_request_id: true,
+          file_key: true,
+          file_name: true,
+          file_path: true,
+          size: true,
+          word_count: true,
+          progress: true,
+          status: true,
+          source_lang: {
+            select: {
+              language_code: true,
+            }
+          },
+          target_lang: {
+            select: {
+              language_code: true,
+            }
+          },
+          dossier: {
+            select: {
+              dossier_name: true,
+            }
+          },
+          aIModel: {
+            select: {
+              name_model: true,
+            }
+          },
+          creator: {
+            select: {
+              name: true,
+            }
+          },
+          results: {
+            select: {
+              translation_result_id: true,
+              segment_order: true,
+              source_text: true,
+              translated_text: true,
+              is_edited: true,
+              edited_by: true,
+            }
+          },
+          created_at: true,
+        }
+      })
+      return file;
+    } catch (error) {
+      throw new ApiException(
+        `File error: ${error.message}`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+  }
+
+  async deleteOneFileInProject(projectId: number, fileId: number) {
+    const existFile = await this.prismaService.fileTranslationRequest.findFirst({
+      where: {
+        project_id: projectId,
+        translation_request_id: fileId,
+      }
+    });
+    if (!existFile) {
+      throw new ApiException(
+        `File is not exist in this project`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+
+    try {
+      const deleteFile = await this.prismaService.fileTranslationRequest.update({
+        where: {
+          translation_request_id: fileId,
+          deleted_at: null,
+        },
+        data: {
+          deleted_at: new Date(),
+          results: {
+            updateMany: {
+              where: {
+                translation_request_id: fileId,
+              },
+              data: {
+                deleted_at: new Date(),
+              }
+            }
+          }
+        }
+      })
+      return deleteFile;
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_CREATE}: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INVALID_INPUT,
+      )
+    }
+  }
+
+  async deleteAllFileInProject(projectId: number) {
+    const existProject = await this.prismaService.project.findFirst({
+      where: {
+        project_id: projectId,
+        deleted_at: null,
+      }
+    });
+    if (!existProject) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: project is not exist`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+
+    try {
+      const deletedFiles = await this.prismaService.$transaction([
+        this.prismaService.fileTranslationRequest.updateMany({
+          where: { project_id: projectId, deleted_at: null },
+          data: { deleted_at: new Date() },
+        }),
+        this.prismaService.fileTranslationResult.updateMany({
+          where: { request: { project_id: projectId, deleted_at: null } },
+          data: { deleted_at: new Date() },
+        }),
+      ])
+      return deletedFiles;
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INVALID_INPUT,
+      )
+    }
+  }
+
+  async getAllTextTranslateInProject(projectId: number) {
+    const text = await this.prismaService.translationTextRequest.findMany({
+      where: {
+        project_id: projectId,
+        deleted_at: null,
+      },
+      select: {
+        text_request_id: true,
+        user: {
+          select: {
+            name: true,
+          }
+        },
+        source_lang: {
+          select: {
+            language_code: true,
+          }
+        },
+        target_lang: {
+          select: {
+            language_code: true,
+          }
+        },
+        dossier: {
+          select: {
+            dossier_id: true,
+            dossier_name: true,
+          }
+        },
+        ai_model: {
+          select: {
+            id: true,
+            name_model: true,
+          }
+        },
+        source_text: true,
+        translated_text: true,
+        status: true,
+        created_at: true,
+      },
+    })
+    return text;
+  }
+
+  async deleteOneTextTranslatedInProject(projectId: number, textRequestId: number) {
+    // Nhằm kiểm tra text đấy phải trong project đó mới xóa được
+    const existText = await this.prismaService.translationTextRequest.findFirst({
+      where: {
+        project_id: projectId,
+        text_request_id: textRequestId,
+      }
+    });
+    if (!existText) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: Text is not exist`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+
+    try {
+      const deleteText = await this.prismaService.translationTextRequest.update({
+        where: {
+          text_request_id: textRequestId,
+        },
+        data: {
+          deleted_at: new Date()
+        }
+      })
+      return deleteText;
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: ${error.message}`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+  }
+
+  async deleteAllTextTranslatedInProject(projectId: number) {
+    try {
+      return await this.prismaService.translationTextRequest.updateMany({
+        where: {
+          project_id: projectId,
+        },
+        data: {
+          deleted_at: new Date(),
+        }
+      })
+    } catch (error) {
+      throw new ApiException(
+        `${ItemMessage.FAIL_DELETE}: ${error.message}`,
+        HttpStatus.NOT_FOUND,
+      )
+    }
+  }
 }

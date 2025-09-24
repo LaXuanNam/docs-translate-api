@@ -124,4 +124,77 @@ export class ProjectController {
   ) {
     return this.projectService.getUsersNotInProject(projectId, search);
   }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
+  @Get("files/:project_id")
+  @HttpCode(HttpStatus.OK)
+  getAllFileUploadedInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+  ) {
+    return this.projectService.getAllFileUploadedInProject(projectId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
+  @Get("files/:project_id/:file_id")
+  @HttpCode(HttpStatus.OK)
+  getOneFileUploadedInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+    @Param("file_id", ParseIntPipe) fileId: number,
+  ) {
+    return this.projectService.getOneFileUploadedInProject(projectId, fileId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
+  @Delete("files/:project_id/:file_id")
+  @HttpCode(HttpStatus.OK)
+  deleteOneFileUploadedInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+    @Param("file_id", ParseIntPipe) fileId: number,
+  ) {
+    return this.projectService.deleteOneFileInProject(projectId, fileId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_FILE])
+  @Delete("files/:project_id")
+  @HttpCode(HttpStatus.OK)
+  deleteAllFileUploadedInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+  ) {
+    return this.projectService.deleteAllFileInProject(projectId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_TEXT])
+  @Get("text/:project_id")
+  @HttpCode(HttpStatus.OK)
+  getAllTextTranslateInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+  ) {
+    return this.projectService.getAllTextTranslateInProject(projectId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_TEXT])
+  @Delete("text/:project_id/:text_id")
+  @HttpCode(HttpStatus.OK)
+  deleteOneTextTranslateInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+    @Param("text_id", ParseIntPipe) textId: number,
+  ) {
+    return this.projectService.deleteOneTextTranslatedInProject(projectId, textId);
+  }
+
+  @Auth()
+  @AuthProject([ProjectRolePermissionType.TRANSLATIONS_TEXT])
+  @Delete("text/:project_id")
+  @HttpCode(HttpStatus.OK)
+  deleteAllTextTranslateInProject(
+    @Param("project_id", ParseIntPipe) projectId: number,
+  ) {
+    return this.projectService.deleteAllTextTranslatedInProject(projectId);
+  }
 }
