@@ -1,4 +1,13 @@
 -- CreateEnum
+CREATE TYPE "RoleOfSystem" AS ENUM ('ADMIN', 'USER');
+
+-- CreateEnum
+CREATE TYPE "ValueType" AS ENUM ('NUMBER', 'STRING', 'Boolean');
+
+-- CreateEnum
+CREATE TYPE "StatusLogAction" AS ENUM ('INACTIVE', 'ACTIVE');
+
+-- CreateEnum
 CREATE TYPE "Status_user" AS ENUM ('ACTIVE', 'INACTIVE');
 
 -- CreateEnum
@@ -41,9 +50,39 @@ CREATE TYPE "DossierRoleType" AS ENUM ('OWNER', 'EDITOR', 'VIEWER');
 CREATE TYPE "DossierPermissionType" AS ENUM ('READ_DOSSIER', 'UPDATE_DOSSIER', 'DELETE_DOSSIER', 'ADD_MEMBER', 'DELETE_MEMBER', 'UPDATE_MEMBER', 'READ_RESOURCE', 'ADD_RESOURCE', 'DELETE_RESOURCE');
 
 -- CreateTable
+CREATE TABLE "configs" (
+    "key" VARCHAR(255) NOT NULL,
+    "valueType" "ValueType" NOT NULL,
+    "value" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "configs_pkey" PRIMARY KEY ("key")
+);
+
+-- CreateTable
+CREATE TABLE "log_actions" (
+    "id" BIGSERIAL NOT NULL,
+    "url" TEXT NOT NULL,
+    "method" VARCHAR(10) NOT NULL,
+    "body" TEXT NOT NULL,
+    "ip" VARCHAR(45) NOT NULL,
+    "query" TEXT NOT NULL,
+    "now" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "data" TEXT NOT NULL,
+    "timeCall" INTEGER NOT NULL,
+    "status" "StatusLogAction" NOT NULL,
+    "userId" BIGINT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "log_actions_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "SystemRole" (
     "system_role_id" SERIAL NOT NULL,
-    "role_name" TEXT NOT NULL,
+    "role_name" "RoleOfSystem" NOT NULL,
 
     CONSTRAINT "SystemRole_pkey" PRIMARY KEY ("system_role_id")
 );
@@ -51,7 +90,7 @@ CREATE TABLE "SystemRole" (
 -- CreateTable
 CREATE TABLE "ProjectRole" (
     "project_role_id" SERIAL NOT NULL,
-    "role_type" "ProjectRoleType" NOT NULL DEFAULT 'VIEWER',
+    "role_type" "ProjectRoleType" NOT NULL,
 
     CONSTRAINT "ProjectRole_pkey" PRIMARY KEY ("project_role_id")
 );
@@ -59,7 +98,7 @@ CREATE TABLE "ProjectRole" (
 -- CreateTable
 CREATE TABLE "DossierRole" (
     "dossier_role_id" SERIAL NOT NULL,
-    "role_type" "DossierRoleType" NOT NULL DEFAULT 'VIEWER',
+    "role_type" "DossierRoleType" NOT NULL,
 
     CONSTRAINT "DossierRole_pkey" PRIMARY KEY ("dossier_role_id")
 );
@@ -75,7 +114,7 @@ CREATE TABLE "SystemPermission" (
 -- CreateTable
 CREATE TABLE "ProjectPermission" (
     "project_permission_id" SERIAL NOT NULL,
-    "permission_type" "ProjectRolePermissionType" NOT NULL DEFAULT 'READ_PROJECT',
+    "permission_type" "ProjectRolePermissionType" NOT NULL,
 
     CONSTRAINT "ProjectPermission_pkey" PRIMARY KEY ("project_permission_id")
 );
@@ -83,7 +122,7 @@ CREATE TABLE "ProjectPermission" (
 -- CreateTable
 CREATE TABLE "DossierPermission" (
     "dossier_permission_id" SERIAL NOT NULL,
-    "dossier_type" "DossierPermissionType" NOT NULL DEFAULT 'READ_DOSSIER',
+    "dossier_type" "DossierPermissionType" NOT NULL,
 
     CONSTRAINT "DossierPermission_pkey" PRIMARY KEY ("dossier_permission_id")
 );
@@ -163,19 +202,6 @@ CREATE TABLE "Language" (
 );
 
 -- CreateTable
-CREATE TABLE "Prompt" (
-    "prompt_id" SERIAL NOT NULL,
-    "prompt_name" TEXT NOT NULL,
-    "prompt_text" TEXT NOT NULL,
-    "created_by" INTEGER NOT NULL,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMP(3) NOT NULL,
-    "deleted_at" TIMESTAMP(3),
-
-    CONSTRAINT "Prompt_pkey" PRIMARY KEY ("prompt_id")
-);
-
--- CreateTable
 CREATE TABLE "FileTranslationRequest" (
     "translation_request_id" SERIAL NOT NULL,
     "file_key" TEXT NOT NULL,
@@ -185,10 +211,10 @@ CREATE TABLE "FileTranslationRequest" (
     "file_name" TEXT NOT NULL,
     "file_path" TEXT NOT NULL,
     "size" INTEGER,
-    "source_lang_id" INTEGER NOT NULL,
+    "source_lang_id" INTEGER,
     "target_lang_id" INTEGER NOT NULL,
     "dossier_id" INTEGER,
-    "prompt_id" INTEGER,
+    "prompt_text" TEXT,
     "ai_model_id" INTEGER,
     "word_count" INTEGER NOT NULL,
     "status" "Status_file" NOT NULL DEFAULT 'DRAFT',
@@ -196,7 +222,6 @@ CREATE TABLE "FileTranslationRequest" (
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "deleted_at" TIMESTAMP(3),
-    "expiresAt" TIMESTAMP(3),
 
     CONSTRAINT "FileTranslationRequest_pkey" PRIMARY KEY ("translation_request_id")
 );
@@ -224,10 +249,10 @@ CREATE TABLE "TranslationTextRequest" (
     "text_request_id" SERIAL NOT NULL,
     "project_id" INTEGER,
     "user_id" INTEGER NOT NULL,
-    "source_lang_id" INTEGER NOT NULL,
+    "source_lang_id" INTEGER,
     "target_lang_id" INTEGER NOT NULL,
     "dossier_id" INTEGER,
-    "prompt_id" INTEGER,
+    "prompt_text" TEXT,
     "ai_model_id" INTEGER,
     "source_text" TEXT NOT NULL,
     "translated_text" TEXT NOT NULL,
@@ -236,7 +261,6 @@ CREATE TABLE "TranslationTextRequest" (
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "deleted_at" TIMESTAMP(3),
-    "expiresAt" TIMESTAMP(3),
 
     CONSTRAINT "TranslationTextRequest_pkey" PRIMARY KEY ("text_request_id")
 );
@@ -313,7 +337,6 @@ CREATE TABLE "Dossier" (
     "tone" "Tone" NOT NULL DEFAULT 'PROFESSIONAL',
     "formality" "Formality" NOT NULL DEFAULT 'FORMAL',
     "custom_instructions" TEXT,
-    "isDefault" BOOLEAN NOT NULL DEFAULT false,
     "created_by" INTEGER NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -328,6 +351,7 @@ CREATE TABLE "DossierMember" (
     "dossier_id" INTEGER NOT NULL,
     "user_id" INTEGER NOT NULL,
     "dossier_role_id" INTEGER NOT NULL,
+    "isDefault" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "deleted_at" TIMESTAMP(3),
@@ -362,8 +386,7 @@ CREATE TABLE "DossierTM" (
 -- CreateTable
 CREATE TABLE "AIModel" (
     "id" SERIAL NOT NULL,
-    "name_model" TEXT NOT NULL,
-    "provider" "AIModelProvider" NOT NULL,
+    "spec_id" INTEGER NOT NULL,
     "api_key" TEXT NOT NULL,
     "custom_endPoint" TEXT,
     "max_token" INTEGER NOT NULL,
@@ -371,11 +394,24 @@ CREATE TABLE "AIModel" (
     "top_p" DOUBLE PRECISION NOT NULL,
     "create_by" INTEGER NOT NULL,
     "last_connect" TIMESTAMP(3),
+    "is_active" BOOLEAN DEFAULT false,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
     "deleted_at" TIMESTAMP(3),
 
     CONSTRAINT "AIModel_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AIModelSpec" (
+    "id" SERIAL NOT NULL,
+    "provider" "AIModelProvider" NOT NULL,
+    "name_model" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "deleted_at" TIMESTAMP(3),
+
+    CONSTRAINT "AIModelSpec_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -391,6 +427,24 @@ CREATE TABLE "Setting" (
 
     CONSTRAINT "Setting_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "SystemRole_role_name_key" ON "SystemRole"("role_name");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ProjectRole_role_type_key" ON "ProjectRole"("role_type");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DossierRole_role_type_key" ON "DossierRole"("role_type");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "SystemPermission_permission_type_key" ON "SystemPermission"("permission_type");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ProjectPermission_permission_type_key" ON "ProjectPermission"("permission_type");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DossierPermission_dossier_type_key" ON "DossierPermission"("dossier_type");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
@@ -418,6 +472,12 @@ CREATE UNIQUE INDEX "DossierGlossary_dossier_id_glossary_id_key" ON "DossierGlos
 
 -- CreateIndex
 CREATE UNIQUE INDEX "DossierTM_dossier_id_tm_id_key" ON "DossierTM"("dossier_id", "tm_id");
+
+-- CreateIndex
+CREATE INDEX "AIModelSpec_provider_name_model_idx" ON "AIModelSpec"("provider", "name_model");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AIModelSpec_provider_name_model_key" ON "AIModelSpec"("provider", "name_model");
 
 -- AddForeignKey
 ALTER TABLE "SystemRolePermission" ADD CONSTRAINT "SystemRolePermission_system_role_id_fkey" FOREIGN KEY ("system_role_id") REFERENCES "SystemRole"("system_role_id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -453,22 +513,16 @@ ALTER TABLE "ProjectMember" ADD CONSTRAINT "ProjectMember_user_id_fkey" FOREIGN 
 ALTER TABLE "ProjectMember" ADD CONSTRAINT "ProjectMember_project_role_id_fkey" FOREIGN KEY ("project_role_id") REFERENCES "ProjectRole"("project_role_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Prompt" ADD CONSTRAINT "Prompt_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "User"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "Project"("project_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "User"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_source_lang_id_fkey" FOREIGN KEY ("source_lang_id") REFERENCES "Language"("language_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_source_lang_id_fkey" FOREIGN KEY ("source_lang_id") REFERENCES "Language"("language_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_target_lang_id_fkey" FOREIGN KEY ("target_lang_id") REFERENCES "Language"("language_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_prompt_id_fkey" FOREIGN KEY ("prompt_id") REFERENCES "Prompt"("prompt_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FileTranslationRequest" ADD CONSTRAINT "FileTranslationRequest_dossier_id_fkey" FOREIGN KEY ("dossier_id") REFERENCES "Dossier"("dossier_id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -495,13 +549,10 @@ ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_proj
 ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_source_lang_id_fkey" FOREIGN KEY ("source_lang_id") REFERENCES "Language"("language_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_source_lang_id_fkey" FOREIGN KEY ("source_lang_id") REFERENCES "Language"("language_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_target_lang_id_fkey" FOREIGN KEY ("target_lang_id") REFERENCES "Language"("language_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_prompt_id_fkey" FOREIGN KEY ("prompt_id") REFERENCES "Prompt"("prompt_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "TranslationTextRequest" ADD CONSTRAINT "TranslationTextRequest_dossier_id_fkey" FOREIGN KEY ("dossier_id") REFERENCES "Dossier"("dossier_id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -571,6 +622,9 @@ ALTER TABLE "DossierTM" ADD CONSTRAINT "DossierTM_tm_id_fkey" FOREIGN KEY ("tm_i
 
 -- AddForeignKey
 ALTER TABLE "AIModel" ADD CONSTRAINT "AIModel_create_by_fkey" FOREIGN KEY ("create_by") REFERENCES "User"("user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AIModel" ADD CONSTRAINT "AIModel_spec_id_fkey" FOREIGN KEY ("spec_id") REFERENCES "AIModelSpec"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Setting" ADD CONSTRAINT "Setting_default_language_id_fkey" FOREIGN KEY ("default_language_id") REFERENCES "Language"("language_id") ON DELETE RESTRICT ON UPDATE CASCADE;
