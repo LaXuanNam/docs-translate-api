@@ -50,10 +50,23 @@ export class AIModelService {
       );
     }
     try {
+      const AiModelSpec = await this.prismaService.aIModelSpec.findFirst({
+        where: {
+          provider: dto.provider,
+          name_model: dto.name_model,
+          deleted_at: null,
+        }
+      });
+      if (!AiModelSpec) {
+        throw new ApiException(
+          ItemMessage.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          ErrorCode.INVALID_INPUT,
+        );
+      }
       const newAIModel = await this.prismaService.aIModel.create({
         data: {
-          name_model: dto.name_model,
-          provider: dto.provider,
+          spec_id: AiModelSpec.id,
           api_key: dto.api_key,
           custom_endPoint: dto.custom_endPoint ?? null,
           max_token: dto.max_token,
@@ -75,14 +88,27 @@ export class AIModelService {
   async update(aIModelId: number, dto: UpdateAIModelDto) {
     const existAIModel = await this.getOne(aIModelId);
     try {
+      const AiModelSpec = await this.prismaService.aIModelSpec.findFirst({
+        where: {
+          provider: dto.provider,
+          name_model: dto.name_model,
+          deleted_at: null,
+        }
+      });
+      if (!AiModelSpec) {
+        throw new ApiException(
+          ItemMessage.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          ErrorCode.INVALID_INPUT,
+        );
+      }
       const updatedAIModel = this.prismaService.aIModel.update({
         where: {
           id: aIModelId,
           deleted_at: null,
         },
         data: {
-          name_model: dto.name_model ?? existAIModel.name_model,
-          provider: dto.provider ?? existAIModel.provider,
+          spec_id: AiModelSpec.id,
           api_key: dto.api_key ?? existAIModel.api_key,
           custom_endPoint: dto.custom_endPoint ?? existAIModel.custom_endPoint,
           max_token: dto.max_token ?? existAIModel.max_token,
@@ -136,11 +162,24 @@ export class AIModelService {
         ErrorCode.INVALID_INPUT,
       );
     }
+    const AiModelSpec = await this.prismaService.aIModelSpec.findFirst({
+      where: {
+        id: AIModel.spec_id,
+        deleted_at: null,
+      }
+    });
+    if (!AiModelSpec) {
+      throw new ApiException(
+        ItemMessage.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT,
+      );
+    }
 
-    const tester = this.factory.get(AIModel.provider as AIModelProvider);
+    const tester = this.factory.get(AiModelSpec.provider as AIModelProvider);
     const testConnection = await tester.testConnection({
-      name_model: AIModel.name_model,
-      provider: AIModel.provider as AIModelProvider,
+      name_model: AiModelSpec.name_model,
+      provider: AiModelSpec.provider as AIModelProvider,
       api_key: AIModel.api_key,
       custom_endPoint: AIModel.custom_endPoint as string,
       max_token: AIModel.max_token,
@@ -156,6 +195,7 @@ export class AIModelService {
         },
         data: {
           last_connect: new Date(),
+          is_active: true
         },
       })
     } else {
@@ -166,10 +206,47 @@ export class AIModelService {
         },
         data: {
           last_connect: null,
+          is_active: false
         },
       })
     }
 
     return testConnection;
+  }
+
+  async getProviderAndName() {
+    const AiModelSpec = await this.prismaService.aIModelSpec.findMany({
+      where: {
+        deleted_at: null,
+      }
+    });
+    if (!AiModelSpec) {
+      throw new ApiException(
+        ItemMessage.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT,
+      );
+    }
+
+    const grouped = AiModelSpec.reduce((acc, cur) => {
+      const p = cur.provider as AIModelProvider;
+      (acc[p] ||= []).push({ id: cur.id, name_model: cur.name_model });
+      return acc;
+    }, {} as Record<AIModelProvider, Array<{ id: number; name_model: string }>>);
+
+    const order: AIModelProvider[] = [
+      AIModelProvider.OpenAI,
+      AIModelProvider.Google,
+      AIModelProvider.Anthropic,
+      AIModelProvider.Groq,
+      AIModelProvider.xAI,
+    ];
+
+    const data: Record<string, Array<{ id: number; name_model: string }>> = {};
+    for (const p of order) {
+      if (grouped[p]?.length) data[p] = grouped[p];
+    }
+
+    return data;
   }
 }

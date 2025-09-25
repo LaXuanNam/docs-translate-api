@@ -22,6 +22,13 @@ export class AIModelController {
     }
 
     @Auth([PermissionTypeOfSystem.READ_AI_MODELS])
+    @Get('get-provider-and-name')
+    @HttpCode(HttpStatus.OK)
+    getProviderAndName() {
+        return this.aIModelService.getProviderAndName();
+    }
+
+    @Auth([PermissionTypeOfSystem.READ_AI_MODELS])
     @Get(':aIModelId')
     @HttpCode(HttpStatus.OK)
     async getOne(

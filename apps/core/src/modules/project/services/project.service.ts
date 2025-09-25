@@ -585,7 +585,11 @@ export class ProjectService {
           },
           aIModel: {
             select: {
-              name_model: true,
+              spec: {
+                select: {
+                  name_model: true,
+                }
+              }
             }
           },
           creator: {
@@ -726,7 +730,11 @@ export class ProjectService {
         ai_model: {
           select: {
             id: true,
-            name_model: true,
+            spec: {
+              select: {
+                name_model: true,
+              }
+            },
           }
         },
         source_text: true,

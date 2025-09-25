@@ -47,7 +47,10 @@ export class TextTranslationService {
           }
         }
       }) : Promise.resolve(null),
-      body.ai_module_id ? this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } }) : Promise.resolve(null),
+      body.ai_module_id ? this.prisma.aIModel.findUnique({
+        where: { id: body.ai_module_id },
+        select: { id: true, api_key: true, custom_endPoint: true, temperature: true, top_p: true, max_token: true, spec: true }
+      }) : Promise.resolve(null),
       body.source_lang_id ? this.prisma.language.findUnique({ where: { language_id: body.source_lang_id } }) : Promise.resolve(null),
       this.prisma.language.findUnique({ where: { language_id: body.target_lang_id } }),
     ]);
@@ -71,8 +74,8 @@ export class TextTranslationService {
 
     if (aiModel) {
       const t0 = Date.now();
-      const provider = aiModel.provider as AIModelProvider || '';
-      const name_model = aiModel.name_model;
+      const provider = aiModel.spec?.provider as AIModelProvider || '';
+      const name_model = aiModel.spec?.name_model;
       const apiKey = aiModel.api_key;
       const custom_endPoint = aiModel.custom_endPoint || '';
 
@@ -174,7 +177,9 @@ export class TextTranslationService {
         deleted_at: null,
       }
     });
-    const aiModel = await this.prisma.aIModel.findMany();
+    const aiModel = await this.prisma.aIModel.findMany({
+      include: { spec: true }
+    });
 
     return {
       language: language.map((item) => {
@@ -192,7 +197,7 @@ export class TextTranslationService {
       aiModel: aiModel.map((item) => {
         return {
           id: item.id,
-          name_model: item.name_model
+          name_model: item.spec?.name_model
         }
       })
     };

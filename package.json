@@ -139,5 +139,8 @@
       "^@lib/modules(|/.*)$": "<rootDir>/libs/modules/src/$1",
       "^@lib/utils(|/.*)$": "<rootDir>/libs/utils/src/$1"
     }
+  },
+  "prisma": {
+    "seed": "ts-node --require tsconfig-paths/register prisma/seed.ts"
   }
 }

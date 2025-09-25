@@ -207,7 +207,7 @@ enum DossierPermissionType {
 
 model SystemRole {
   system_role_id Int          @id @default(autoincrement())
-  role_name      RoleOfSystem
+  role_name      RoleOfSystem @unique
 
   users                   User[]
   system_role_permissions SystemRolePermission[]
@@ -215,7 +215,7 @@ model SystemRole {
 
 model ProjectRole {
   project_role_id Int             @id @default(autoincrement())
-  role_type       ProjectRoleType @default(VIEWER)
+  role_type       ProjectRoleType @unique
 
   project_members          ProjectMember[]
   project_role_permissions ProjectRolePermission[]
@@ -223,7 +223,7 @@ model ProjectRole {
 
 model DossierRole {
   dossier_role_id Int             @id @default(autoincrement())
-  role_type       DossierRoleType @default(VIEWER)
+  role_type       DossierRoleType @unique
 
   dossier_members          DossierMember[]
   dossier_role_permissions DossierRolePermission[]
@@ -231,20 +231,20 @@ model DossierRole {
 
 model SystemPermission {
   system_permission_id Int                    @id @default(autoincrement())
-  permission_type      PermissionTypeOfSystem
+  permission_type      PermissionTypeOfSystem @unique
   SystemRolePermission SystemRolePermission[]
 }
 
 model ProjectPermission {
   project_permission_id Int                       @id @default(autoincrement())
-  permission_type       ProjectRolePermissionType @default(READ_PROJECT)
+  permission_type       ProjectRolePermissionType @unique
 
   project_role_permission ProjectRolePermission[]
 }
 
 model DossierPermission {
   dossier_permission_id Int                   @id @default(autoincrement())
-  dossier_type          DossierPermissionType @default(READ_DOSSIER)
+  dossier_type          DossierPermissionType @unique
 
   DossierRolePermission DossierRolePermission[]
 }
@@ -580,9 +580,8 @@ model DossierTM {
 }
 
 model AIModel {
-  id              Int             @id @default(autoincrement())
-  name_model      String
-  provider        AIModelProvider
+  id              Int       @id @default(autoincrement())
+  spec_id         Int
   api_key         String
   custom_endPoint String?
   max_token       Int
@@ -590,14 +589,30 @@ model AIModel {
   top_p           Float
   create_by       Int
   last_connect    DateTime?
+  is_active       Boolean?  @default(false)
 
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
   creator                User                     @relation("CreatedAIModels", fields: [create_by], references: [user_id])
+  spec                   AIModelSpec              @relation(fields: [spec_id], references: [id], onDelete: Restrict)
   translationTextRequest TranslationTextRequest[]
   fileTranslationRequest FileTranslationRequest[]
+}
+
+model AIModelSpec {
+  id         Int             @id @default(autoincrement())
+  provider   AIModelProvider
+  name_model String
+  aiModels   AIModel[]
+
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  @@unique([provider, name_model], name: "provider_name_unique")
+  @@index([provider, name_model])
 }
 
 model Setting {

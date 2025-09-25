@@ -68,7 +68,7 @@ export class FileTranslationService {
 
     let aiModel: any = null;
     if (body.ai_module_id) {
-      aiModel = await this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id } });
+      aiModel = await this.prisma.aIModel.findUnique({ where: { id: body.ai_module_id }, include: { spec: true } });
       if (!aiModel) {
         throw new ApiException('ai_model not found', HttpStatus.NOT_FOUND, ErrorCode.INVALID_INPUT);
       }
@@ -154,7 +154,7 @@ export class FileTranslationService {
     });
 
     if (aiModel) {
-      if (aiModel.provider === AIModelProvider.Google) {
+      if (aiModel?.spec?.provider === AIModelProvider.Google) {
         const translator = this.aiFactory.get(AIModelProvider.Google);
         const isPdf = originalMime === 'application/pdf';
         const isDocx = originalMime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -166,7 +166,7 @@ export class FileTranslationService {
           const t0 = Date.now();
           const out = await (translator as any).translateFile({
             apiKey: aiModel.api_key,
-            name_model: aiModel.name_model,
+            name_model: aiModel.spec.name_model,
             custom_endPoint: aiModel.custom_endPoint,
             buffer,
             filename: body.file_name,
@@ -204,7 +204,7 @@ export class FileTranslationService {
           for (const b of blocks) {
             const out = await translator.translateText({
               apiKey: aiModel.api_key,
-              name_model: aiModel.name_model,
+              name_model: aiModel.spec.name_model,
               custom_endPoint: aiModel.custom_endPoint,
               text: b,
               sourceLang: source_lang_code?.language_code || 'auto',
@@ -418,25 +418,16 @@ export class FileTranslationService {
     });
     await s3.send(put);
 
-    const s3Uri = `s3://${bucket}/${outKey}`;
-    const presignedGetUrl = await getSignedUrl(
-      s3,
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: outKey,
-        ResponseContentType: contentType,
-        ResponseContentDisposition: contentDisposition,
-      }),
-      { expiresIn: 60 * 60 * 24 },
-    );
+    const host = region === "us-east-1" ? "s3.amazonaws.com" : `s3.${region}.amazonaws.com`;
+    const keyEscaped = outKey.split("/").map(encodeURIComponent).join("/");
+    const publicUrl = `https://${bucket}.${host}/${keyEscaped}`;
 
     const updated = await this.prisma.fileTranslationRequest.update({
       where: { translation_request_id: task.translation_request_id },
       data: {
         status: Status_file.COMPLETED,
         progress: 100,
-        file_path: presignedGetUrl,
-        file_key: outKey,
+        file_path: publicUrl,
         word_count: segments.length,
       },
     });
@@ -444,7 +435,7 @@ export class FileTranslationService {
     return {
       result: { req_id: task.req_id, text: segments, img_text: [] },
       time_taken: String(timeTakenMs ?? 0),
-      file_url: presignedGetUrl,
+      file_url: publicUrl,
       message: 'Exported to S3 as Markdown',
       ...updated,
     };
@@ -473,7 +464,11 @@ export class FileTranslationService {
         source_lang: true,
         target_lang: true,
         dossier: true,
-        aIModel: true
+        aIModel: {
+          select: {
+            spec: true
+          }
+        }
       }
     });
 
@@ -485,7 +480,7 @@ export class FileTranslationService {
         source_lang: item.source_lang?.language_code,
         target_lang: item.target_lang.language_code,
         dossier_name: item.dossier?.dossier_name,
-        aiModel_name: item.aIModel?.name_model,
+        aiModel_name: item.aIModel?.spec?.name_model,
         status: item.status,
         size: item.size,
         created_at: item.created_at,
