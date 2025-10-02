@@ -1,6 +1,6 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { CreateFileTranslationDto } from './dto/create-file-translation.dto';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { PrismaService } from 'libs/modules/prisma/prisma.service';
 import { v4 as uuidv4 } from 'uuid';
@@ -20,14 +20,18 @@ import * as mammoth from 'mammoth';
 import { filterTM, htmlToPlainParagraphs, splitIntoBlocks } from './utils/text-utils';
 import { Document, Packer, Paragraph, TextRun, PageOrientation } from 'docx';
 import path from 'path';
+import PizZip from 'pizzip';
+import Docxtemplater from 'docxtemplater';
+import { PDFDocument } from 'pdf-lib';
 
 @Injectable()
 export class FileTranslationService {
   constructor(
+    @Inject('S3_CLIENT') private readonly s3: S3Client,
     private readonly prisma: PrismaService,
     private readonly coreConfigService: CoreConfigService,
     private readonly textTranslationService: TextTranslationService,
-    private readonly aiFactory: AiProviderFactory
+    private readonly aiFactory: AiProviderFactory,
   ) { }
 
   async getPresignedUrl(body: { filename: string, ext: string }) {
@@ -199,30 +203,46 @@ export class FileTranslationService {
 
           const blocks = splitIntoBlocks(plain);
           const t0 = Date.now();
-          const results: string[] = [];
+          const joined = blocks.map((b, i) => `#SEG ${i}\n${b}`).join('\n\n-----SEG-DELIM-----\n\n');
+          const jsonPrompt = [
+            '#DOCX_JSON',
+            `Prompt: ${body.prompt_text || ''} Additional instructions (MUST NOT override language direction or glossary rules)`,
+            'Return ONLY a JSON array of {"key","original","translated"}; no markdown, no extra text.',
+            'Keys start at __TRANS_0__ and increment by 1 with no gaps.',
+            'Use translation memory strictly when phrases match.',
+            'Preserve the order of segments as they appear.',
+          ].filter(Boolean).join('\n');
 
-          for (const b of blocks) {
-            const out = await translator.translateText({
-              apiKey: aiModel.api_key,
-              name_model: aiModel.spec.name_model,
-              custom_endPoint: aiModel.custom_endPoint,
-              text: b,
-              sourceLang: source_lang_code?.language_code || 'auto',
-              targetLang: target_lang_code.language_code,
-              glossary: filterTM(b, tm),
-              prompt_text: body.prompt_text,
-              temperature: aiModel.temperature ?? 0.2,
-              top_p: aiModel.top_p ?? 0.9,
-              max_token: aiModel.max_token ?? 4096,
-            });
-            results.push(out.translated_text || '');
+          const out = await translator.translateText({
+            apiKey: aiModel.api_key,
+            name_model: aiModel.spec.name_model,
+            custom_endPoint: aiModel.custom_endPoint,
+            text: joined,
+            sourceLang: source_lang_code?.language_code || 'auto',
+            targetLang: target_lang_code.language_code,
+            glossary: tm,
+            prompt_text: jsonPrompt,
+            temperature: aiModel.temperature ?? 0.2,
+            top_p: aiModel.top_p ?? 0.9,
+            max_token: aiModel.max_token ?? 4096,
+          });
+
+          let items: Array<{ key: string; original: string; translated: string }>;
+          try {
+            items = JSON.parse(out.translated_text || '[]');
+          } catch {
+            throw new ApiException('Model returned invalid JSON for DOCX.', HttpStatus.BAD_GATEWAY, ErrorCode.INVALID_INPUT);
           }
 
-          segments = blocks.map((orig, i) => ({
-            key: `__TRANS_${i}__`,
-            original: orig,
-            translated: (results[i] || '').trim(),
-          }));
+          segments = blocks.flatMap((orig, i) => {
+            const t = items[i]?.translated?.trim();
+            if (!t) return [];
+            return [{
+              key: items[i]?.key ?? `__TRANS_${i}__`,
+              original: orig,
+              translated: t,
+            }];
+          });
 
           return await this.finishAndExport(task, segments, body.file_name, target_lang_code.language_code, Date.now() - t0);
         }
@@ -240,7 +260,6 @@ export class FileTranslationService {
       const FormData = require('form-data');
       const formData = new FormData();
       formData.append('file', buffer, { filename: body.file_name });
-      formData.append('req_id', reqId);
       formData.append('translation_memory', JSON.stringify(tm) ?? {});
       formData.append('file_lang', source_lang_code?.language_code ?? 'auto');
       formData.append('dest_lang', target_lang_code?.language_code ?? 'vi');
@@ -301,6 +320,7 @@ export class FileTranslationService {
         task = await this.prisma.fileTranslationRequest.update({
           where: { translation_request_id: task.translation_request_id },
           data: {
+            req_id: aiResult.result.req_id,
             status: Status_file.COMPLETED,
             progress: 100,
             file_path: exportResult.s3_url,
@@ -341,26 +361,14 @@ export class FileTranslationService {
       });
     }
 
-    const toParagraphs = (text: string) => {
-      const lines = (text ?? '').split(/\r?\n/);
-      if (lines.length === 0) return [new Paragraph('')];
-      const runs = lines.map((t, i) =>
-        i === 0 ? new TextRun({ text: t }) : new TextRun({ text: t, break: 1 }),
-      );
-      return [new Paragraph({ children: runs })];
-    };
+    const paragraphs: Paragraph[] = segments.map((seg, i) => {
+      const key = seg.key && seg.key.trim().length ? seg.key.trim() : `__TRANS_${i}__`;
+      return new Paragraph({
+        children: [new TextRun({ text: `{${key}}` })],
+      });
+    });
 
-    const paragraphs: Paragraph[] = [];
-    for (const s of segments) {
-      const t = (s.translated ?? '').trim();
-      if (t.length === 0) {
-        paragraphs.push(new Paragraph(''));
-      } else {
-        paragraphs.push(...toParagraphs(t));
-      }
-    }
-
-    const doc = new Document({
+    const templateDoc = new Document({
       styles: {
         default: {
           document: {
@@ -390,7 +398,27 @@ export class FileTranslationService {
       }],
     });
 
-    const outBuf = await Packer.toBuffer(doc);
+    const templateBuf = await Packer.toBuffer(templateDoc);
+
+    const data: Record<string, string> = {};
+    segments.forEach((seg, i) => {
+      const k = seg.key;
+      data[k] = (seg.translated ?? '').replace(/\r\n/g, '\n');
+    });
+
+    let outBuf: Buffer;
+    try {
+      const zip = new PizZip(templateBuf);
+      const docx = new Docxtemplater(zip, {
+        paragraphLoop: true,
+        linebreaks: true,
+        nullGetter: () => '',
+      });
+      docx.render(data);
+      outBuf = docx.getZip().generate({ type: 'nodebuffer' });
+    } catch (e: any) {
+      throw new Error(`Render DOCX failed: ${e?.message || e}`);
+    }
 
     const bucket = this.coreConfigService.aws.awsBucket;
     const region = this.coreConfigService.aws.awsRegion;
@@ -398,7 +426,7 @@ export class FileTranslationService {
 
     const base = path.basename(fileName, path.extname(fileName));
     const downloadName = `translation-${base}.docx`;
-    const outKey = `translated/translation-${fileName}`;
+    const outKey = `translated/${task.req_id}.docx`;
 
     const asciiFallback = downloadName.replace(/[^\x20-\x7E]/g, '_');
     const contentDisposition = `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`;
@@ -411,9 +439,11 @@ export class FileTranslationService {
       ContentType: contentType,
       ContentDisposition: contentDisposition,
       Metadata: {
+        req_id: task.req_id || '',
         target_lang: targetLangCode || '',
         request_id: task.req_id || '',
-        original_file: fileName || '',
+        original_file: encodeURIComponent(fileName) || '',
+        template: 'placeholders',
       },
     });
     await s3.send(put);
@@ -429,6 +459,8 @@ export class FileTranslationService {
         progress: 100,
         file_path: publicUrl,
         word_count: segments.length,
+        file_key: outKey,
+        file_name: downloadName
       },
     });
 
@@ -449,6 +481,23 @@ export class FileTranslationService {
     return this.isPDF(seg)
       ? { source: seg.original?.text ?? '', target: seg.translated?.text ?? '' }
       : { source: (seg as Segment).original ?? '', target: (seg as Segment).translated ?? '' };
+  }
+
+  private getExt(nameOrKey: string) {
+    const base = nameOrKey.split('?')[0].split('#')[0];
+    return path.extname(base).slice(1).toLowerCase();
+  }
+
+  private async streamToBuffer(stream: Readable): Promise<Buffer> {
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of stream) {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    }
+    return Buffer.concat(chunks);
+  }
+
+  private bufferToUint8Array(buf: Buffer): Uint8Array {
+    return Uint8Array.from(buf);
   }
 
   async getListAll() {
@@ -519,29 +568,187 @@ export class FileTranslationService {
       });
     }
 
-    let exportResdata;
-    try {
-      const exportRes = await axios.post(`${this.coreConfigService.api.apiBaseUrlAiTranslation}/translate/export`, {
-        file_name: 'translation-' + body.file_name,
-        translated: body.translated,
-        lang: body.lang,
-        is_new_api: body.is_new_api,
-      });
-      exportResdata = exportRes.data;
-    } catch (e) {
-      throw new ApiException(
-        'Export service error: ' + (e.response?.data?.error || e.message),
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        ErrorCode.INVALID_INPUT,
+    let exportResData;
+    if (!fileTranslationRequest.ai_model_id) {
+      let dataExport = [];
+      if (this.getExt(fileTranslationRequest.file_name) === 'docx') {
+        for (const segment of body.translated.text) {
+          dataExport.push({
+            key: segment.key,
+            original: segment.original,
+            translated: segment.translated,
+          });
+        }
+      } else if (this.getExt(fileTranslationRequest.file_name) === 'pdf') {
+        for (const segment of body.translated.text) {
+          dataExport.push({
+            key: segment.key,
+            original: {
+              type: "text",
+              text: segment.original,
+            },
+            translated: {
+              type: "text",
+              text: segment.translated,
+            },
+          });
+        }
+      }
+      try {
+        const exportRes = await axios.post(`${this.coreConfigService.api.apiBaseUrlAiTranslation}/translate/export`, {
+          file_name: 'translation-' + body.file_name,
+          translated: {
+            req_id: body.translated.req_id,
+            text: dataExport,
+            img_text: [],
+          },
+          lang: body.lang,
+          is_new_api: body.is_new_api,
+        });
+        exportResData = exportRes.data;
+      } catch (e) {
+        throw new ApiException(
+          'Export service AI error: ' + (e.response?.data?.error || e.message),
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          ErrorCode.INVALID_INPUT,
+        );
+      }
+    } else {
+      const t0 = Date.now();
+      const head = await this.s3.send(new HeadObjectCommand({
+        Bucket: this.coreConfigService.aws.awsBucket,
+        Key: fileTranslationRequest.file_key,
+      }));
+      const getRes = await this.s3.send(new GetObjectCommand({
+        Bucket: this.coreConfigService.aws.awsBucket,
+        Key: fileTranslationRequest.file_key,
+      }));
+
+      if (!getRes.Body || !(getRes.Body instanceof Readable)) {
+        throw new ApiException(
+          'Cannot read file from S3',
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          ErrorCode.INVALID_INPUT
+        );
+      }
+      const buf = await this.streamToBuffer(getRes.Body);
+      const isZip = buf.length >= 2 && buf.subarray(0, 2).toString('binary') === 'PK';
+      const isPdf = buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+      const mime = (head.ContentType || '').toLowerCase();
+
+      let route: 'docx' | 'pdf';
+      if (isZip) route = 'docx';
+      else if (isPdf) route = 'pdf';
+      else if (mime.includes('officedocument.wordprocessingml.document')) route = 'docx';
+      else if (mime === 'application/pdf') route = 'pdf';
+      else {
+        const head10 = buf.subarray(0, 10).toString('ascii');
+        throw new BadRequestException(`Unrecognized file bytes. header="${head10}", mime="${mime}"`);
+      }
+
+      const rows = await this.prisma.fileTranslationResult.findMany({
+        where: { translation_request_id: translationRequestId },
+        orderBy: { segment_order: 'asc' },
+      })
+      const data = rows.reduce((acc, r) => {
+        const k = `__TRANS_${r.segment_order}__`;
+        acc[k] = (r.translated_text).trim();
+        return acc;
+      }, {} as Record<string, string>);
+
+      let out: Buffer;
+      let outMime: string;
+      let desiredExt: 'docx' | 'pdf';
+      const bin = this.bufferToUint8Array(buf);
+      if (route === 'docx') {
+        try {
+          const zip = new PizZip(bin);
+          const doc = new Docxtemplater(zip, {
+            paragraphLoop: true,
+            linebreaks: true,
+            nullGetter: () => ''
+          });
+          doc.render(data);
+          out = doc.getZip().generate({ type: 'nodebuffer' });
+          outMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+          desiredExt = 'docx';
+        } catch (e: any) {
+          throw new BadRequestException(`Error render docx: ${e.message || e}`);
+        }
+      } else if (route === 'pdf') {
+        try {
+          const pdfDoc = await PDFDocument.load(bin, { updateMetadata: false });
+          const form = pdfDoc.getForm();
+
+          const formFields = form.getFields();
+          if (!formFields.length) {
+            throw new BadRequestException(
+              'PDF does not have AcroForm fields to fill. Please add a Text Field named __TRANS_<order>__ to the PDF.'
+            );
+          }
+
+          for (const [k, v] of Object.entries(data)) {
+            try { form.getTextField(k).setText(v ?? ''); } catch { }
+          }
+
+          form.flatten();
+          out = Buffer.from(await pdfDoc.save());
+          outMime = 'application/pdf';
+          desiredExt = 'pdf';
+        } catch (error) {
+          throw new BadRequestException(`Error render pdf: ${error.message || error}`);
+        }
+      } else {
+        throw new BadRequestException(`Unsupported file type: ${route}`);
+      }
+
+      const reqId = fileTranslationRequest.req_id;
+      const targetKey = `translated/${reqId}.${desiredExt}`;
+
+      const base = path.basename(fileTranslationRequest.file_name, path.extname(fileTranslationRequest.file_name));
+      const downloadName = `translation-${base}.${desiredExt}`;
+      const ascii = downloadName.replace(/[^\x20-\x7E]/g, '_');
+      const contentDisposition = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`;
+
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.coreConfigService.aws.awsBucket,
+          Key: targetKey,
+          Body: out,
+          ContentType: outMime,
+          ContentDisposition: contentDisposition,
+          Metadata: { request_id: reqId },
+        }),
       );
-    }
-    if (exportResdata.s3_url) {
+
+      const region = this.coreConfigService.aws.awsRegion;
+      const host = region === 'us-east-1' ? 's3.amazonaws.com' : `s3.${region}.amazonaws.com`;
+      const keyEscaped = targetKey.split('/').map(encodeURIComponent).join('/');
+      const publicUrl = `https://${this.coreConfigService.aws.awsBucket}.${host}/${keyEscaped}`;
+
       await this.prisma.fileTranslationRequest.update({
         where: { translation_request_id: translationRequestId },
-        data: { file_path: exportResdata.s3_url },
+        data: {
+          file_path: publicUrl,
+          file_key: targetKey,
+          file_name: downloadName,
+        },
+      });
+
+      exportResData = {
+        s3_url: fileTranslationRequest.file_path,
+        message: 'Success',
+        time_taken: String(Date.now() - t0),
+      }
+    }
+
+    if (exportResData.s3_url) {
+      await this.prisma.fileTranslationRequest.update({
+        where: { translation_request_id: translationRequestId },
+        data: { file_path: exportResData.s3_url },
       });
     }
-    return exportResdata;
+    return exportResData;
   }
 
   async showFile(id: number) {
@@ -557,6 +764,7 @@ export class FileTranslationService {
     }
     const result = await this.prisma.fileTranslationResult.findMany({
       where: { translation_request_id: file.translation_request_id, deleted_at: null },
+      orderBy: { segment_order: 'asc' },
     })
     return { ...file, result };
   }

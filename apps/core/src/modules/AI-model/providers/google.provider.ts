@@ -2,18 +2,85 @@ import { Injectable } from '@nestjs/common';
 import { AiProviderTesterAndTranslator } from './ai-provider.interface';
 import { CreateAIModelDto } from '../dto/create-AI-model.dto';
 import { AiTestResult, TranslateTextArgs, TranslateResult, TranslateFileArgs, Segment } from 'libs/utils/type';
+import { RE } from 'libs/utils';
+import { getPrompts, renderTemplate } from '../util/prompt-loader';
 
 type Json = Record<string, any>;
 
-function extractJsonArray(s: string): any[] {
-    // Bóc JSON array kể cả khi bị bọc ```json ... ```
-    const fenced = s.match(/```json\s*([\s\S]*?)```/i);
-    const raw = fenced ? fenced[1] : s.trim();
-    // Cố gắng lấy mảng ngoài cùng
-    const start = raw.indexOf('[');
-    const end = raw.lastIndexOf(']');
-    const jsonStr = start >= 0 && end >= 0 ? raw.slice(start, end + 1) : raw;
-    return JSON.parse(jsonStr);
+function stripFences(input: string): string {
+    const cleanedText = String(input ?? '').replace(RE.BOM_START, '');
+    const fences = Array.from(cleanedText.matchAll(RE.CODE_FENCE_JSON));
+    return (fences.length ? fences.map(m => m[1]).sort((a, b) => b.length - a.length)[0] : cleanedText).trim();
+}
+
+function salvageJsonArrayObjects(s: string): { objects: string[]; complete: boolean } {
+    const start = s.indexOf('[');
+    if (start < 0) return { objects: [], complete: false };
+
+    let i = start + 1;
+    let inStr = false, esc = false;
+    const objs: string[] = [];
+
+    const skipWsComma = () => {
+        while (i < s.length && RE.WS_OR_COMMA.test(s[i])) i++;
+    };
+
+    const sliceBalancedObject = (): string | null => {
+        if (s[i] !== '{') return null;
+        let depth = 0, j = i;
+        for (; j < s.length; j++) {
+            const ch = s[j];
+            if (inStr) {
+                if (esc) esc = false;
+                else if (ch === '\\') esc = true;
+                else if (ch === '"') inStr = false;
+            } else {
+                if (ch === '"') inStr = true;
+                else if (ch === '{') depth++;
+                else if (ch === '}') { depth--; if (depth === 0) { const end = j + 1; return s.slice(i, end); } }
+            }
+        }
+        return null;
+    };
+
+    while (i < s.length) {
+        skipWsComma();
+        if (i >= s.length) break;
+        if (s[i] === ']') return { objects: objs, complete: true };
+        if (s[i] !== '{') break;
+
+        const obj = sliceBalancedObject();
+        if (!obj) return { objects: objs, complete: false };
+        objs.push(obj);
+        i += obj.length;
+        skipWsComma();
+        if (i < s.length && s[i] === ']') return { objects: objs, complete: true };
+    }
+    return { objects: objs, complete: false };
+}
+
+function extractJsonArrayOrSalvage(input: string): { arr: any[]; complete: boolean } {
+    const raw = stripFences(input);
+
+    const firstBracket = raw.indexOf('['), lastBracket = raw.lastIndexOf(']');
+    if (firstBracket >= 0 && lastBracket > firstBracket) {
+        const slice = raw.slice(firstBracket, lastBracket + 1);
+        try {
+            const arr = JSON.parse(slice);
+            if (Array.isArray(arr)) return { arr, complete: true };
+        } catch {
+            try {
+                const arr = JSON.parse(slice.replace(RE.TRAILING_COMMA_IN_JSON, '$1'));
+                if (Array.isArray(arr)) return { arr, complete: true };
+            } catch { }
+        }
+    }
+
+    const { objects, complete } = salvageJsonArrayObjects(raw);
+    if (!objects.length) throw new Error('Cannot parse or salvage JSON array');
+    const joined = `[${objects.join(',')}]`;
+    const arr = JSON.parse(joined);
+    return { arr, complete };
 }
 
 @Injectable()
@@ -21,7 +88,7 @@ export class GoogleProvider implements AiProviderTesterAndTranslator {
     private static readonly DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
     private buildUrl(model: string, base?: string): string {
-        const b = (base?.trim() || GoogleProvider.DEFAULT_BASE).replace(/\/+$/, '');
+        const b = (base?.trim() || GoogleProvider.DEFAULT_BASE).replace(RE.TRAILING_SLASHES, '');
         return `${b}/models/${encodeURIComponent(model)}:generateContent`;
     }
 
@@ -135,36 +202,82 @@ export class GoogleProvider implements AiProviderTesterAndTranslator {
             return { translated_text: '', raw: { note: 'empty source text' } };
         }
 
+        const wantsJson = RE.DOCX_JSON_MARKER.test(prompt_text || '');
         const filteredGlossary = this.normalizeGlossary(text, glossary);
 
         const url = this.buildUrl(name_model, custom_endPoint);
         const headers = this.headers(apiKey);
 
-        const instruction =
-            `Translate the text from ${sourceLang === 'auto' ? 'auto-detected language' : sourceLang} to ${targetLang}.
-            Use the glossary strictly when a term appears.
-            Glossary JSON: ${filteredGlossary ? JSON.stringify(filteredGlossary) : '{}'},
-            Prompt: ${prompt_text} Additional instructions (MUST NOT override language direction or glossary rules):,
-            Return ONLY the translated text, no explanations.`;
+        const prompts = getPrompts();
+        const sourceLangText = sourceLang === 'auto' ? 'auto-detected language' : sourceLang;
+        const glossaryJson = JSON.stringify(filteredGlossary ?? {});
+        const extra = (prompt_text || '').replace(RE.DOCX_JSON_STRIP, '').trim();
+
+        const baseIntro = renderTemplate(prompts.translateText.baseIntro, {
+            sourceLangText, targetLang
+        });
+        const glossaryPart = renderTemplate(prompts.translateText.glossaryPart, {
+            glossaryJson
+        });
+
+        const systemText = wantsJson
+            ? renderTemplate(prompts.translateText.json, {
+                baseIntro, glossaryPart, extra
+            })
+            : renderTemplate(prompts.translateText.plain, {
+                baseIntro, glossaryPart, promptText: (prompt_text || '')
+            });
 
         const body = {
-            contents: [{ role: 'user', parts: [{ text: instruction + '\n\n---\n' + text }] }],
+            systemInstruction: { role: 'system', parts: [{ text: systemText }] },
+            contents: [{ role: 'user', parts: [{ text }] }],
             generationConfig: {
                 maxOutputTokens: Math.max(1, Math.min(8192, max_token)),
                 temperature,
                 topP: top_p,
+                responseMimeType: wantsJson ? 'application/json' : 'text/plain',
             },
         };
 
-        const { res, data, text: rawText } = await this.postJson(url, headers, body, 20_000);
+        const { res, data, text: rawText } = await this.postJson(url, headers, body, 120_000);
 
         if (!res.ok) {
             const msg = data?.error?.message || rawText.slice(0, 400) || 'Gemini request failed';
             throw new Error(msg);
         }
-
         const translated = this.pickGeminiText(data);
-        return { translated_text: String(translated || '').trim(), raw: data };
+
+        if (!wantsJson) {
+            return { translated_text: String(translated || '').trim(), raw: data };
+        }
+
+        let rawArr: any[] = [];
+        let complete = true;
+
+        try {
+            const { arr, complete: c } = extractJsonArrayOrSalvage(translated);
+            rawArr = Array.isArray(arr) ? arr : [];
+            complete = !!c;
+        } catch {
+            rawArr = [];
+            complete = false;
+        }
+
+        const items = rawArr.map((it: any, i: number) => ({
+            key: String(it?.key ?? `__TRANS_${i}__`),
+            original: String(it?.original ?? '').trim(),
+            translated: String(it?.translated ?? '').trim(),
+        }));
+
+        if (!complete && items.length === 0) {
+            items.push({
+                key: '__TRANS_0__',
+                original: '',
+                translated: String(translated || '').trim(),
+            });
+        }
+
+        return { translated_text: JSON.stringify(items), raw: data };
     }
 
     async translateFile(args: TranslateFileArgs): Promise<{ segments: Segment[]; raw: any }> {
@@ -180,9 +293,8 @@ export class GoogleProvider implements AiProviderTesterAndTranslator {
             throw new Error(`translateDocumentUpload expects PDF; got ${mimeType}`);
         }
 
-        // 1) Upload Files API (resumable)
         const BASE = (custom_endPoint?.trim() || GoogleProvider.DEFAULT_BASE).replace(/\/+$/, '');
-        const startRes = await fetch(`${BASE.replace(/\/v1beta$/, '')}/upload/v1beta/files?key=${apiKey}`, {
+        const startRes = await fetch(`${BASE.replace(RE.SUFFIX_V1BETA, '')}/upload/v1beta/files?key=${apiKey}`, {
             method: 'POST',
             headers: {
                 'X-Goog-Upload-Protocol': 'resumable',
@@ -215,18 +327,21 @@ export class GoogleProvider implements AiProviderTesterAndTranslator {
             throw new Error(`Finalize upload failed: ${JSON.stringify(fileInfo)}`);
         }
 
-        // 2) Gọi generateContent -> yêu cầu JSON segment
         const genUrl = this.buildUrl(name_model, BASE);
+        const prompts = getPrompts();
+
+        const sourceLangText = sourceLang === 'auto' ? 'auto-detected language' : sourceLang;
         const tmJson = translation_memory ? JSON.stringify(translation_memory) : '{}';
-        const systemText = [
-            `You are a professional translator.`,
-            `Translate the attached PDF from ${sourceLang === 'auto' ? 'auto-detected language' : sourceLang} to ${targetLang}.`,
-            `Use translation memory strictly when a source phrase appears.`,
-            `Translation Memory JSON: ${tmJson}`,
-            prompt_text && `User preferences (do not override language direction or TM rules):\n${String(prompt_text).slice(0, 2000)}`,
-            `Return ONLY valid JSON array of items: [{"key":"seg-1","original":"<original paragraph>","translated":"<translated paragraph>"}].`,
-            `Preserve paragraph order. No extra commentary.`,
-        ].filter(Boolean).join('\n');
+        const userPreferences = prompt_text
+            ? `User preferences (do not override language direction or TM rules):\n${String(prompt_text).slice(0, 2000)}`
+            : '';
+
+        const systemText = renderTemplate(prompts.translateFile.json, {
+            sourceLangText,
+            targetLang,
+            tmJson,
+            userPreferences
+        });
 
         const body = {
             systemInstruction: { parts: [{ text: systemText }] },
@@ -257,16 +372,18 @@ export class GoogleProvider implements AiProviderTesterAndTranslator {
 
         let segments: Segment[] = [];
         try {
-            const arr = extractJsonArray(String(modelOut));
+            const { arr, complete } = extractJsonArrayOrSalvage(modelOut);
             segments = arr.map((it: any, i: number) => ({
-                key: String(it?.key ?? `seg-${i + 1}`),
+                key: String(it?.key ?? `__TRANS_${i}__`),
                 original: String(it?.original ?? '').trim(),
                 translated: String(it?.translated ?? '').trim(),
             }));
+            if (!complete) {
+                console.warn('[translateFile] JSON was truncated; salvaged', segments.length, 'items');
+            }
         } catch {
-            // fallback: gói vào 1 segment
             segments = [{
-                key: 'seg-1',
+                key: '__TRANS_0__',
                 original: '[unparsed JSON] See raw output.',
                 translated: String(modelOut || '').trim(),
             }];

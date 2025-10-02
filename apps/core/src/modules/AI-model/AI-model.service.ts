@@ -20,6 +20,9 @@ export class AIModelService {
       where: {
         deleted_at: null,
       },
+      include: {
+        spec: true,
+      },
     });
   }
 

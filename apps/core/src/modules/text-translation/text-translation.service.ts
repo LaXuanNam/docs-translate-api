@@ -178,6 +178,7 @@ export class TextTranslationService {
       }
     });
     const aiModel = await this.prisma.aIModel.findMany({
+      where: { deleted_at: null, is_active: true },
       include: { spec: true }
     });
 
